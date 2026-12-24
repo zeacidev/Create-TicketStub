@@ -179,19 +179,26 @@ const eraPic=t=>eras.filter(e=>e.artist.toLowerCase()===String(t.artist).toLower
 const keepEras=()=>localStorage.setItem(KEY+'e',JSON.stringify(eras));
 let eraId=null;
 function editEra(e){const g=$('#ef');g.reset();eraId=e?.id||null;g.elements.file.required=!e;if(e)for(const k of ['artist','name','from'])g.elements[k].value=e[k]||''}
-function drawEras(){$('#eras').innerHTML=[...eras].sort((a,b)=>String(a.artist).localeCompare(String(b.artist),undefined,{sensitivity:'base'})||String(a.from).localeCompare(String(b.from))).map(e=>`<div style="display:flex;gap:8px;align-items:center;margin-top:8px">${/^data:image\//.test(e.pic)?`<img src="${esc(e.pic)}" alt="" style="width:44px;height:44px;object-fit:cover;object-position:top;border-radius:8px">`:''}<span style="flex:1;min-width:0">${esc(e.artist)}: ${esc(e.name)}, from ${esc(e.from)}</span><button type="button" class="quiet" data-change="${esc(e.id)}">Edit</button><button type="button" class="quiet" data-era="${esc(e.id)}">Remove</button></div>`).join('')}
+const openArtists=new Set();
+function drawEras(){const m=new Map();for(const e of [...eras].sort((a,b)=>String(a.artist).localeCompare(String(b.artist),undefined,{sensitivity:'base'})||String(b.from).localeCompare(String(a.from)))){const k=String(e.artist).trim().toLowerCase();if(!m.has(k))m.set(k,[]);m.get(k).push(e)}
+const img=(e,n)=>/^data:image\//.test(e?.pic)?`<img src="${esc(e.pic)}" alt="" style="width:${n}px;height:${n}px;object-fit:cover;object-position:top;border-radius:8px;vertical-align:middle;margin-right:8px">`:'';
+$('#eras').innerHTML=[...m].map(([k,l])=>`<details data-k="${esc(k)}"${openArtists.has(k)?' open':''} style="margin-top:8px"><summary style="cursor:pointer">${img(l.find(e=>e.pic),52)}<strong>${esc(l[0].artist)}</strong> (${l.length})</summary>${l.map(e=>`<div style="display:flex;gap:4px;align-items:center;margin:8px 0 0 16px">${img(e,44)}<span style="flex:1;min-width:0">${esc(e.name)}, from ${esc(e.from)}</span><button type="button" class="quiet" data-change="${esc(e.id)}">Edit</button><button type="button" class="quiet" data-era="${esc(e.id)}">Remove</button></div>`).join('')}</details>`).join('');
+for(const d of $('#eras').querySelectorAll('details'))d.ontoggle=()=>openArtists[d.open?'add':'delete'](d.dataset.k)}
 $('#eraBtn').onclick=()=>{$('#ef').hidden=!$('#ef').hidden;editEra();drawEras()};
 $('#ef').onsubmit=async ev=>{ev.preventDefault();const g=ev.target;try{const e={era:true,artist:g.elements.artist.value.trim(),name:g.elements.name.value.trim(),from:g.elements.from.value,pic:g.elements.file.files[0]?(await shrink(g.elements.file.files[0],480)).toDataURL('image/jpeg',.65):eras.find(x=>x.id===eraId)?.pic},id=eraId||'e'+Date.now();if(col)await col.doc(id).set(e);eras=eras.filter(x=>x.id!==id).concat({...e,id});if(!col)keepEras();editEra();drawEras();render();say('Era photo saved.')}catch(x){say('Could not save that photo. Try a JPEG or PNG.')}};
 $('#eras').onclick=async ev=>{const c=ev.target.dataset.change;if(c){editEra(eras.find(x=>x.id===c));say('Editing. Change what you need, then save.');return $('#ef').scrollIntoView()}const id=ev.target.dataset.era;if(!id)return;try{if(col)await col.doc(id).delete();eras=eras.filter(x=>x.id!==id);if(!col)keepEras();drawEras();render()}catch(x){say('Could not remove it. Try again.')}};
 let save=null;
 $('#exp').onclick=async()=>{try{await save('stubbox-tickets.json',JSON.stringify({stubs:items,eras}));say('Export ready.')}catch(e){say('Export did not finish. Try again.')}};
 let wallKey='';
-const picks=new Map();
-function drawWall(){const m=new Map();for(const e of eras){if(!/^data:image\//.test(e.pic||''))continue;const k=String(e.artist).trim().toLowerCase();if(!m.has(k))m.set(k,[]);m.get(k).push(e)}
-const a=[...m].map(([k,l])=>{let e=l.find(x=>x.id===picks.get(k));if(!e){e=l[Math.floor(Math.random()*l.length)];picks.set(k,e.id)}return {p:e.pic,n:e.artist}});
-const key=a.map(t=>t.n+(t.p||'').slice(-24)).join();if(key===wallKey)return;wallKey=key;if(!a.length){$('#wall').innerHTML='';return}
-const row=(list,back)=>{let l=[...list];while(l.length<8)l=l.concat(list);const h=l.map(t=>`<figure>${t.p?`<img src="${esc(t.p)}" alt="">`:''}<figcaption>${esc(t.n)}</figcaption></figure>`).join('');return `<div class="lane${back?' back':''}" style="animation-duration:${l.length*4}s">${h+h}</div>`};
-$('#wall').innerHTML=row(a)+row([...a].reverse(),true)}
+let wallIO;
+function drawWall(){const m=new Map();for(const e of eras){if(!/^data:image\//.test(e.pic||''))continue;const k=String(e.artist).trim().toLowerCase();if(!m.has(k))m.set(k,{n:e.artist,p:[]});m.get(k).p.push(e.pic)}
+const a=[...m.values()],key=a.map(t=>t.n+t.p.map(p=>p.slice(-24)).join()).join();if(key===wallKey)return;wallKey=key;wallIO?.disconnect();if(!a.length){$('#wall').innerHTML='';return}
+const any=(l,not)=>{const o=l.filter(p=>p!==not),c=o.length?o:l;return c[Math.floor(Math.random()*c.length)]};
+const row=(list,back)=>{let l=[...list];while(l.length<8)l=l.concat(list);const h=l.map(t=>({t,p:any(t.p)})).map(({t,p},i)=>`<figure data-i="${i}" data-a="${a.indexOf(t)}"><img src="${esc(p)}" alt=""><figcaption>${esc(t.n)}</figcaption></figure>`).join('');return `<div class="lane${back?' back':''}" style="animation-duration:${l.length*4}s">${h+h}</div>`};
+$('#wall').innerHTML=row(a)+row([...a].reverse(),true);
+const seen=new Set();wallIO=new IntersectionObserver(es=>{const gone=[];for(const {target:g,isIntersecting:v} of es){if(v)seen.add(g);else if(seen.delete(g))gone.push(g)}
+for(const g of gone){const twins=g.parentNode.querySelectorAll(`[data-i="${g.dataset.i}"]`);if([...twins].some(x=>seen.has(x)))continue;const p=any(a[g.dataset.a].p,g.querySelector('img').getAttribute('src'));twins.forEach(x=>x.querySelector('img').src=p)}},{root:$('#wall')});
+$('#wall').querySelectorAll('figure').forEach(g=>wallIO.observe(g))}
 function fitNames(){for(const h of document.querySelectorAll('.body h2')){h.style.fontSize='';h.style.overflowWrap='normal';let n=parseFloat(getComputedStyle(h).fontSize);while(h.scrollWidth>h.clientWidth&&n>14)h.style.fontSize=--n+'px';h.style.overflowWrap=''}}
 addEventListener('resize',fitNames);document.fonts.ready.then(fitNames);
 function render(){queueMicrotask(fitNames);drawWall();
