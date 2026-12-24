@@ -113,6 +113,7 @@ h3.year{font-size:34px}
 #wall img{width:100%;height:100%;object-fit:cover;object-position:top}
 #wall figcaption{position:absolute;left:0;right:0;bottom:0;padding:14px 6px 5px;background:linear-gradient(transparent,#000c);color:#fff;font:16px/1 "Bebas Neue",sans-serif;text-align:center;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:reduce){.lane{animation:none}}
+@media(max-width:520px){.ticket{grid-template-columns:minmax(0,1fr) 68px}.body:has(>img)>:not(img){margin-right:30%}.seat{gap:4px 12px;font-size:15px}.bars{width:48px}}
 </style>
 </head>
 <body>
@@ -185,12 +186,15 @@ $('#eras').onclick=async ev=>{const c=ev.target.dataset.change;if(c){editEra(era
 let save=null;
 $('#exp').onclick=async()=>{try{await save('stubbox-tickets.json',JSON.stringify({stubs:items,eras}));say('Export ready.')}catch(e){say('Export did not finish. Try again.')}};
 let wallKey='';
-function drawWall(){const m=new Map();for(const x of [...eras,...items]){const p=x.pic||'',k=String(x.artist).toLowerCase();if(/^data:image\//.test(p))m.set(p,{p,n:x.artist});else if(!x.era&&!m.has(k))m.set(k,{n:x.artist})}
-let a=[...m.values()];const names=new Set(a.filter(t=>t.p).map(t=>String(t.n).toLowerCase()));a=a.filter(t=>t.p||!names.has(String(t.n).toLowerCase()));
+const picks=new Map();
+function drawWall(){const m=new Map();for(const e of eras){if(!/^data:image\//.test(e.pic||''))continue;const k=String(e.artist).trim().toLowerCase();if(!m.has(k))m.set(k,[]);m.get(k).push(e)}
+const a=[...m].map(([k,l])=>{let e=l.find(x=>x.id===picks.get(k));if(!e){e=l[Math.floor(Math.random()*l.length)];picks.set(k,e.id)}return {p:e.pic,n:e.artist}});
 const key=a.map(t=>t.n+(t.p||'').slice(-24)).join();if(key===wallKey)return;wallKey=key;if(!a.length){$('#wall').innerHTML='';return}
 const row=(list,back)=>{let l=[...list];while(l.length<8)l=l.concat(list);const h=l.map(t=>`<figure>${t.p?`<img src="${esc(t.p)}" alt="">`:''}<figcaption>${esc(t.n)}</figcaption></figure>`).join('');return `<div class="lane${back?' back':''}" style="animation-duration:${l.length*4}s">${h+h}</div>`};
 $('#wall').innerHTML=row(a)+row([...a].reverse(),true)}
-function render(){drawWall();
+function fitNames(){for(const h of document.querySelectorAll('.body h2')){h.style.fontSize='';h.style.overflowWrap='normal';let n=parseFloat(getComputedStyle(h).fontSize);while(h.scrollWidth>h.clientWidth&&n>14)h.style.fontSize=--n+'px';h.style.overflowWrap=''}}
+addEventListener('resize',fitNames);document.fonts.ready.then(fitNames);
+function render(){queueMicrotask(fitNames);drawWall();
 const q=$('#q').value.toLowerCase();
 const show=items.filter(t=>[t.artist,t.acts,t.venue,t.city,t.date,t.tour].join(' ').toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date));
 $('#list').innerHTML=show.map((t,i)=>{const d=new Date(t.date+'T12:00'),y=t.date.slice(0,4);return `${i&&show[i-1].date.slice(0,4)===y?'':`<h3 class="year">${esc(y)}</h3>`}<div class="node"><article class="ticket${t.festival?' fest':''}${t.vip?(t.festival?' crew':' vip'):''}"><div class="band"><span>${t.vip?(t.festival?'Crew':'★ VIP ★'):'Admit one'}</span><span>${(t.end||t.date)>new Date().toLocaleDateString('sv')?'Upcoming ':''}${d.getFullYear()||''}</span></div>
