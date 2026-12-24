@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Create TicketStub</title>
+<meta name="claude:search" content="A concert ticket stub collection app. Add shows by hand or scan a paper ticket, attach your own photo, and browse them as printed box-office style tickets.">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#e6e9ef;--ink:#14171f;--panel:#fff;--blue:#1457d9;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10131b;--ink:#eef0f5;--panel:#1b202c;--blue:#4d86f7;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10131b;--ink:#eef0f5;--panel:#1b202c;--blue:#4d86f7;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}
+h1{margin:0 0 12px;font-size:28px}
+button,.btn{font:inherit;font-weight:600;border:0;border-radius:8px;padding:11px 16px;background:var(--blue);color:#fff;cursor:pointer;display:inline-block}
+.quiet{background:transparent;color:var(--blue);padding:6px 8px}
+form{background:var(--panel);padding:14px;border-radius:12px;margin:12px 0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+form[hidden],[hidden]{display:none!important}
+label{font-size:13px;display:grid;gap:3px;min-width:0}
+.wide{grid-column:1/-1}
+input{font:inherit;font-size:16px;width:100%;min-width:0;padding:9px;border-radius:6px;border:1px solid #8a90a0;background:var(--panel);color:var(--ink)}
+#q{margin:12px 0}
+.ticket{display:grid;grid-template-columns:1fr 78px;background:#fbfaf5;color:#111;margin-top:16px;border-radius:8px;overflow:hidden;font-family:"Roboto Condensed","Arial Narrow",sans-serif;text-transform:uppercase}
+.band{grid-column:1/-1;background:#1457d9;color:#fff;padding:6px 12px;font-weight:700;display:flex;justify-content:space-between}
+.body{padding:10px 12px;min-width:0;overflow-wrap:anywhere}
+.body h2{margin:2px 0 4px;font-size:25px;line-height:1.05}
+.body{position:relative}
+.body>:not(img){position:relative;z-index:1}
+.body>img{position:absolute;top:0;right:0;width:46%;height:100%;object-fit:cover;object-position:center top;filter:grayscale(1) contrast(1.2) brightness(1.1);mix-blend-mode:multiply;-webkit-mask-image:linear-gradient(90deg,transparent,#000 45%);mask-image:linear-gradient(90deg,transparent,#000 45%)}
+.body:has(>img)>:not(img){margin-right:36%}
+.body:has(>img){min-height:200px}
+.vip .body>img{filter:grayscale(1) sepia(1) contrast(1.1);mix-blend-mode:screen;opacity:.8}
+.seat{flex-wrap:wrap}
+.seat{display:flex;gap:18px;margin-top:10px;font-weight:700;font-size:18px}
+.seat small{display:block;font-size:10px;font-weight:400}
+.stub{border-left:2px dashed #999;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:10px 4px;text-align:center;font-size:12px;font-weight:700}
+.bars{width:56px;flex:1;min-height:80px;margin:8px 0}
+.fest .band{background:linear-gradient(90deg,#7b2ff7,#d6246e,#d9480f)}
+.ticket.crew{background:#e9ff70}
+.ticket.crew .band{background:repeating-linear-gradient(135deg,#111 0 14px,#222 14px 28px);color:#e9ff70}
+.ticket.vip{background:#121110;color:#f1d58a;border:1px solid #c9a24b}
+.vip .band{background:linear-gradient(100deg,#a67c27,#f4dc8e,#a67c27);color:#121110}
+.vip .stub{border-left-color:#c9a24b}
+.vip .bars{fill:#e4c36a}
+.ticket{position:relative}
+.stub[tabindex]{cursor:pointer}
+.pop{display:none;position:relative;margin:14px 0 0 auto;width:220px;background:#fbfaf5;color:#111;border-radius:10px;filter:drop-shadow(0 4px 10px #0005);font:700 15px/1.3 "Roboto Condensed","Arial Narrow",sans-serif;text-transform:uppercase;padding-bottom:6px}
+.pop::before{content:"";position:absolute;right:30px;top:-9px;border:10px solid transparent;border-top:0;border-bottom:10px solid #7b2ff7}
+.pop strong{display:block;background:#7b2ff7;color:#fff;padding:7px 12px;border-radius:10px 10px 0 0;margin-bottom:4px}
+.pop div{padding:5px 12px;border-top:1px dashed #bbb;overflow-wrap:anywhere}
+.pop strong+div{border-top:0}
+@media(min-width:1140px){.pop{position:absolute;left:calc(100% + 16px);top:16px;margin:0;z-index:2}.pop::before{left:-10px;right:auto;top:30px;border:10px solid transparent;border-left:0;border-right:10px solid #7b2ff7}.pop strong{border-radius:10px 10px 0 0}}
+.ticket:has(.stub[tabindex]:hover)+.pop,.ticket:has(.stub[tabindex]:focus)+.pop,.pop:hover{display:block}
+.pop{border-radius:8px}.pop strong{background:linear-gradient(90deg,#7b2ff7,#d6246e,#d9480f);border-radius:8px 8px 0 0!important}
+.pop::before{border-bottom-color:#d9480f}
+.crew+.pop{background:#e9ff70}
+.crew+.pop strong{background:repeating-linear-gradient(135deg,#111 0 14px,#222 14px 28px);color:#e9ff70}
+.crew+.pop::before{border-bottom-color:#111}
+@media(min-width:1140px){.pop::before{top:8px;border-right-color:#7b2ff7;border-bottom-color:transparent!important}.crew+.pop::before{border-right-color:#111}}
+.tags{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:8px}
+.tags button{padding:6px 10px;border-radius:99px;font-size:14px}
+.tags input{flex:1 1 200px}
+.actions{text-align:right}
+.year,.node{position:relative;margin:0;padding-left:28px}
+.year{padding-top:18px;font-size:22px}
+.node{padding-bottom:4px}
+.year::before,.node::before{content:"";position:absolute;left:7px;top:0;bottom:0;width:2px;background:#9aa0ad}
+.year::after,.node::after{content:"";position:absolute;border-radius:50%}
+.year::after{left:2px;top:25px;width:12px;height:12px;background:var(--ink)}
+.node::after{left:3px;top:38px;width:10px;height:10px;background:#9aa0ad}
+#msg{min-height:1.2em;font-size:14px}
+form{background:var(--panel);padding:20px 16px;border-radius:18px;margin:14px 0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;box-shadow:0 8px 30px #0002}
+form label{grid-column:span 3;font-weight:600;align-content:start}
+form .wide{grid-column:1/-1}
+form .third{grid-column:span 2}
+form h2{margin:0;font-size:22px}
+form h3{margin:8px 0 0;padding-top:14px;border-top:1px solid #8884;font-size:15px}
+form input{border-color:#8886;border-radius:10px;padding:11px;background:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+form .chip{display:block;position:relative;border:1px solid #8886;border-radius:99px;padding:8px 14px;cursor:pointer}
+.chip input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.chip:has(:checked){background:var(--blue);border-color:var(--blue);color:#fff}
+.chip:has(:focus-visible){outline:2px solid var(--ink)}
+.photo input{border-style:dashed}
+#cancel{grid-column:span 2}
+.save{grid-column:span 4;padding:13px}
+body{min-height:100vh;background:radial-gradient(90% 45% at 0 0,#7b2ff740,transparent),radial-gradient(90% 45% at 100% 0,#d6246e38,transparent),var(--bg);background-attachment:fixed}
+h1,h3.year,form h2{font-family:"Bebas Neue","Arial Narrow",sans-serif;font-weight:400;letter-spacing:.03em}
+h1{font-size:clamp(40px,11vw,64px);line-height:1;text-align:center;padding:14px 0 12px;margin-bottom:16px;background:linear-gradient(90deg,#4d86f7,#9b5cff,#e8438a,#f26a2e);-webkit-background-clip:text;background-clip:text;color:transparent;border-bottom:3px dashed #8886}
+main>button,main>.btn{border-radius:99px;margin:0 4px 8px 0;background:var(--panel);color:var(--ink);box-shadow:inset 0 0 0 1px #8885,0 3px 10px #0002}
+main>#add{background:linear-gradient(100deg,#1457d9,#7b2ff7,#d6246e);color:#fff;box-shadow:0 5px 18px #7b2ff766}
+#q{border-radius:99px;padding:13px 20px;background:var(--panel);border:1px solid #8885;box-shadow:0 3px 14px #0002}
+h3.year{font-size:34px}
+.year::before,.node::before{background:linear-gradient(#7b2ff7,#d6246e)}
+.year::after{background:#d6246e;box-shadow:0 0 0 4px #d6246e44;top:30px}
+.node::after{background:#9b5cff}
+.actions .quiet{font-size:14px}
+#list>p{text-align:center;padding:40px 20px;border:2px dashed #8886;border-radius:16px}
+@media(max-width:1139px){.pop{width:auto;margin:10px 0 0}.pop::before{right:29px}}
+.node{padding-top:16px}
+.node .ticket{margin-top:0}
+.year::before,.node::before{background:#a32fc0}
+.node::after{top:54px}
+.year:first-child::before{top:36px}
+@media(min-width:1140px){.node .pop{top:32px}}
+#wall{overflow:hidden;margin:0 -16px 16px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+.lane{display:flex;width:max-content;animation:roll linear infinite;padding:6px 0}
+.lane.back{animation-direction:reverse}
+@keyframes roll{to{transform:translateX(-50%)}}
+#wall figure{position:relative;flex:none;width:96px;height:96px;margin:0 10px 0 0;border-radius:16px;overflow:hidden;border:2px solid #fff3;background:linear-gradient(135deg,#1457d9,#7b2ff7,#d6246e);box-shadow:0 4px 14px #0004}
+#wall img{width:100%;height:100%;object-fit:cover;object-position:top}
+#wall figcaption{position:absolute;left:0;right:0;bottom:0;padding:14px 6px 5px;background:linear-gradient(transparent,#000c);color:#fff;font:16px/1 "Bebas Neue",sans-serif;text-align:center;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.lane{animation:none}}
+</style>
+</head>
+<body>
+<div id="login" style="max-width:420px;margin:auto;padding:16px" hidden><h1>Create TicketStub</h1><form>
+<label class="wide">Email<input type="email" name="email" required></label>
+<label class="wide">Password (6+ characters)<input type="password" name="pw" minlength="6" required></label>
+<button class="wide" value="in">Sign in</button><button class="wide quiet" value="new">Create account</button><p class="wide" id="err" role="alert"></p></form></div>
+<main hidden>
+<h1>Create TicketStub</h1>
+<div id="wall" aria-hidden="true"></div>
+<button id="add">Add a show</button> <button id="eraBtn">Artist photos</button> <button id="exp">Export tickets</button> <label class="btn">Import tickets<input type="file" id="imp" accept=".json,application/json" hidden></label>
+<label class="btn" id="scanBtn" hidden>Scan a ticket<input type="file" id="scan" accept="image/*" hidden></label>
+<p id="msg" role="status">Loading your collection…</p>
+<form id="f" hidden>
+<h2 id="ft" class="wide">Add a show</h2>
+<div class="chips wide">
+<label class="chip"><input type="checkbox" name="festival">Festival</label>
+<label class="chip"><input type="checkbox" name="standing">Standing</label>
+<label class="chip" id="unk"><input type="checkbox" name="unknown">Unknown seat</label>
+<label class="chip"><input type="checkbox" name="vip"><span id="vl">VIP ticket</span></label>
+</div>
+<h3 class="wide">The show</h3>
+<label class="wide"><span id="al">Artist</span><input name="artist" required></label>
+<label class="wide">Tour or event name<input name="tour" ></label>
+<label class="wide">Venue<input name="venue" required></label>
+<label class="">City<input name="city" ></label>
+<label class=""><span id="dl">Date</span><input name="date" type="date" min="2000-01-01" required></label>
+<label id="endL">To<input type="date" name="end" min="2000-01-01"></label>
+<h3 class="wide">Your ticket</h3>
+<label class="third">Section<input name="sec" ></label>
+<label class="third">Row<input name="row" ></label>
+<label class="third">Seat<input name="seat" ></label>
+<label class="wide">Price<input name="price" inputmode="decimal"></label>
+<label class="wide photo">Your photo from the night (optional)<input type="file" id="photo" accept="image/*"></label>
+<button type="button" class="quiet" id="cancel">Cancel</button><button class="save">Save to collection</button>
+</form>
+<form id="ef" hidden>
+<h2 class="wide">Artist photos by era</h2>
+<label class="wide">Artist<input name="artist" required></label>
+<label>Era name<input name="name" required></label>
+<label>Era starts<input type="date" name="from" required></label>
+<label class="wide photo">Photo<input type="file" name="file" accept="image/*" required></label>
+<button class="wide">Save era photo</button>
+<div class="wide" id="eras"></div>
+</form>
+<input id="q" type="search" placeholder="Search artist, venue, city or year" aria-label="Search collection">
+<div id="list"></div>
+<div style="margin-top:24px;text-align:center"><div id="verify" hidden><p>Verify your email to unlock artist photos.</p><button class="quiet" id="send">Send verification email</button> <button class="quiet" id="check" hidden>I have verified</button><p id="vmsg" role="status"></p></div><p style="overflow-wrap:anywhere"><span id="who"></span> <button class="quiet" id="out">Sign out</button></p></div>
+</main>
+<script src="firebase-app-compat.js"></script>
+<script src="firebase-auth-compat.js"></script>
+<script src="firebase-database-compat.js"></script>
+<script>
+const $=s=>document.querySelector(s),f=$('#f'),msg=$('#msg'),KEY='stubbox';
+let items=[],col=null,sample=null,editing=null,pic='';
+const esc=s=>String(s||'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const say=t=>msg.textContent=t;
+const local=()=>{try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return []}};
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(items));return true}catch(e){return false}};
+function bars(id){let x=0,r='';const s=id+'stubbox';for(let i=0;x<100;i++){const h=1+(s.charCodeAt(i%s.length)*(i+3))%4;r+=`<rect x="0" y="${x}" width="56" height="${h}"/>`;x+=h+2}return `<svg class="bars" viewBox="0 0 56 100" preserveAspectRatio="none" aria-hidden="true">${r}</svg>`}
+let eras=[];
+const eraPic=t=>eras.filter(e=>e.artist.toLowerCase()===String(t.artist).toLowerCase()&&e.from<=t.date).sort((a,b)=>b.from.localeCompare(a.from))[0]?.pic;
+const keepEras=()=>localStorage.setItem(KEY+'e',JSON.stringify(eras));
+let eraId=null;
+function editEra(e){const g=$('#ef');g.reset();eraId=e?.id||null;g.elements.file.required=!e;if(e)for(const k of ['artist','name','from'])g.elements[k].value=e[k]||''}
+function drawEras(){$('#eras').innerHTML=[...eras].sort((a,b)=>String(a.artist).localeCompare(String(b.artist),undefined,{sensitivity:'base'})||String(a.from).localeCompare(String(b.from))).map(e=>`<div style="display:flex;gap:8px;align-items:center;margin-top:8px">${/^data:image\//.test(e.pic)?`<img src="${esc(e.pic)}" alt="" style="width:44px;height:44px;object-fit:cover;object-position:top;border-radius:8px">`:''}<span style="flex:1;min-width:0">${esc(e.artist)}: ${esc(e.name)}, from ${esc(e.from)}</span><button type="button" class="quiet" data-change="${esc(e.id)}">Edit</button><button type="button" class="quiet" data-era="${esc(e.id)}">Remove</button></div>`).join('')}
+$('#eraBtn').onclick=()=>{$('#ef').hidden=!$('#ef').hidden;editEra();drawEras()};
+$('#ef').onsubmit=async ev=>{ev.preventDefault();const g=ev.target;try{const e={era:true,artist:g.elements.artist.value.trim(),name:g.elements.name.value.trim(),from:g.elements.from.value,pic:g.elements.file.files[0]?(await shrink(g.elements.file.files[0],480)).toDataURL('image/jpeg',.65):eras.find(x=>x.id===eraId)?.pic},id=eraId||'e'+Date.now();if(col)await col.doc(id).set(e);eras=eras.filter(x=>x.id!==id).concat({...e,id});if(!col)keepEras();editEra();drawEras();render();say('Era photo saved.')}catch(x){say('Could not save that photo. Try a JPEG or PNG.')}};
+$('#eras').onclick=async ev=>{const c=ev.target.dataset.change;if(c){editEra(eras.find(x=>x.id===c));say('Editing. Change what you need, then save.');return $('#ef').scrollIntoView()}const id=ev.target.dataset.era;if(!id)return;try{if(col)await col.doc(id).delete();eras=eras.filter(x=>x.id!==id);if(!col)keepEras();drawEras();render()}catch(x){say('Could not remove it. Try again.')}};
+let save=null;
+$('#exp').onclick=async()=>{try{await save('stubbox-tickets.json',JSON.stringify({stubs:items,eras}));say('Export ready.')}catch(e){say('Export did not finish. Try again.')}};
+let wallKey='';
+function drawWall(){const m=new Map();for(const x of [...eras,...items]){const p=x.pic||'',k=String(x.artist).toLowerCase();if(/^data:image\//.test(p))m.set(p,{p,n:x.artist});else if(!x.era&&!m.has(k))m.set(k,{n:x.artist})}
+let a=[...m.values()];const names=new Set(a.filter(t=>t.p).map(t=>String(t.n).toLowerCase()));a=a.filter(t=>t.p||!names.has(String(t.n).toLowerCase()));
+const key=a.map(t=>t.n+(t.p||'').slice(-24)).join();if(key===wallKey)return;wallKey=key;if(!a.length){$('#wall').innerHTML='';return}
+const row=(list,back)=>{let l=[...list];while(l.length<8)l=l.concat(list);const h=l.map(t=>`<figure>${t.p?`<img src="${esc(t.p)}" alt="">`:''}<figcaption>${esc(t.n)}</figcaption></figure>`).join('');return `<div class="lane${back?' back':''}" style="animation-duration:${l.length*4}s">${h+h}</div>`};
+$('#wall').innerHTML=row(a)+row([...a].reverse(),true)}
+function render(){drawWall();
+const q=$('#q').value.toLowerCase();
+const show=items.filter(t=>[t.artist,t.acts,t.venue,t.city,t.date,t.tour].join(' ').toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date));
+$('#list').innerHTML=show.map((t,i)=>{const d=new Date(t.date+'T12:00'),y=t.date.slice(0,4);return `${i&&show[i-1].date.slice(0,4)===y?'':`<h3 class="year">${esc(y)}</h3>`}<div class="node"><article class="ticket${t.festival?' fest':''}${t.vip?(t.festival?' crew':' vip'):''}"><div class="band"><span>${t.vip?(t.festival?'Crew':'★ VIP ★'):'Admit one'}</span><span>${(t.end||t.date)>new Date().toLocaleDateString('sv')?'Upcoming ':''}${d.getFullYear()||''}</span></div>
+<div class="body">${(p=>/^data:image\//.test(p)?`<img src="${esc(p)}" alt="">`:'')(t.pic||eraPic(t))}<div>${esc(t.tour)}</div><h2>${esc(t.artist)}</h2><strong>${esc(t.venue)}</strong><div>${esc(t.city)}</div><div>${esc(d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}))}${t.end>t.date?' to '+esc(new Date(t.end+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})):''}</div>
+<div class="seat">${(t.festival?(t.vip?[['Entry','Crew, free']]:[['Entry','Festival pass'],['Price',t.price]]):t.standing?[['Entry','Standing'],['Price',t.price]]:[['Sec',t.sec],['Row',t.row],['Seat',t.unknown?'Unknown':t.seat],['Price',t.price]]).filter(x=>x[1]).map(x=>`<span><small>${x[0]}</small>${esc(x[1])}</span>`).join('')}</div></div>
+<div class="stub"${t.festival?' tabindex="0" aria-label="Show artists"':''}><span>${esc(t.festival?'Festival':t.standing?'Standing':t.sec||'Seated')}</span>${bars(t.id)}<span>${esc(t.date)}</span></div></article>${t.festival?`<div class="pop"><strong>Artists I saw</strong>${tags(t).map(a=>`<div>${esc(a)}</div>`).join('')||'<div>None added yet</div>'}</div>`:''}
+<div class="actions">${t.festival?`<button class="quiet" data-tags="${esc(t.id)}">Artists (${tags(t).length})</button>`:''}<button class="quiet" data-edit="${esc(t.id)}">Edit</button><button class="quiet" data-del="${esc(t.id)}">Remove</button></div>${t.festival&&openTags===t.id?`<div class="tags">${tags(t).map((a,n)=>`<button data-x="${n}" data-id="${esc(t.id)}" aria-label="Remove ${esc(a)}">${esc(a)} ✕</button>`).join('')}<input data-add="${esc(t.id)}" placeholder="Type an artist, press Enter" aria-label="Add artist" enterkeyhint="enter"></div>`:''}</div>`}).join('')||`<p>${items.length?'No shows match that search.':'Your box is empty. Add your first show.'}</p>`;
+}
+let openTags=null;
+const tags=t=>(t.acts||'').split('|').filter(Boolean);
+async function saveTags(id,list){const t=items.find(x=>x.id===id),old=t.acts,next={...t,acts:list.join('|')};items=items.map(x=>x.id===id?next:x);render();
+try{if(col){const {id:k,...d}=next;await col.doc(k).set(d)}else if(!keep())throw 0}catch(e){items=items.map(x=>x.id===id?{...x,acts:old}:x);say('Could not save that artist. Try again.');render()}}
+$('#list').onkeydown=e=>{const id=e.target.dataset.add,v=e.target.value?.replace(/\|/g,' ').trim();if(!id||e.key!=='Enter'||e.isComposing||!v)return;e.preventDefault();saveTags(id,[...tags(items.find(x=>x.id===id)),v]);$('#list [data-add]')?.focus()};
+function open(t={}){f.reset();$('#ft').textContent=t.id?'Edit show':'Add a show';editing=t.id||null;pic=t.pic||'';for(const e of f.elements)if(e.name&&e.type!=='checkbox')e.value=t[e.name]||'';f.standing.checked=!!t.standing;f.festival.checked=!!t.festival;f.vip.checked=!!t.vip;f.unknown.checked=!!t.unknown;sync();f.hidden=false;f.scrollIntoView()}
+function shrink(file,max){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c)};i.onerror=no;i.src=URL.createObjectURL(file)})}
+function sync(){const z=f.festival.checked,s=z||f.standing.checked;$('#unk').hidden=s;f.standing.parentElement.hidden=z;$('#endL').hidden=!z;f.venue.parentElement.hidden=z;f.venue.required=!z;f.tour.parentElement.hidden=z;f.city.parentElement.className=z?'wide':'';$('#dl').textContent=z?'From':'Date';f.end.min=f.date.value||'2000-01-01';$('#vl').textContent=z?'Crew ticket (I worked there, free entry)':'VIP ticket';f.price.parentElement.hidden=z&&f.vip.checked;$('#al').textContent=z?'Festival name':'Artist';for(const n of ['sec','row','seat'])f[n].parentElement.hidden=s||f.unknown.checked}
+f.vip.onchange=f.date.onchange=f.festival.onchange=f.standing.onchange=f.unknown.onchange=sync;
+$('#add').onclick=()=>open();
+$('#cancel').onclick=()=>f.hidden=true;
+$('#q').oninput=render;
+$('#photo').onchange=async e=>{try{pic=(await shrink(e.target.files[0],480)).toDataURL('image/jpeg',.65)}catch(x){say('That photo could not be read. Try a JPEG or PNG.')}};
+f.onsubmit=async e=>{e.preventDefault();
+const t={id:editing||'t'+Date.now(),pic};for(const [k,v] of new FormData(f))t[k]=v.trim();
+if(t.festival)t.tour=t.venue='';else t.end='';t.acts=t.festival&&items.find(x=>x.id===t.id)?.acts||'';if(!t.festival);else t.standing='';
+if(t.festival||t.standing)t.sec=t.row=t.seat=t.unknown='';else if(t.unknown)t.sec=t.row=t.seat='';
+if(t.festival&&t.vip)t.price='';
+const before=items;items=items.filter(x=>x.id!==t.id).concat(t);
+try{if(col){const {id,...d}=t;await col.doc(id).set(d)}else if(!keep())throw 0;f.hidden=true;say('Saved.')}catch(x){items=before;say('Could not save. Try again, or use a smaller photo.')}render()};
+$('#list').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+if(b.dataset.tags){openTags=openTags===b.dataset.tags?null:b.dataset.tags;return render()}
+if(b.dataset.x)return saveTags(b.dataset.id,tags(items.find(t=>t.id===b.dataset.id)).filter((a,n)=>n!==+b.dataset.x));
+if(b.dataset.edit)return open(items.find(t=>t.id===b.dataset.edit));
+if(b.textContent==='Remove'){b.textContent='Tap again to remove';return}
+const id=b.dataset.del;try{if(col)await col.doc(id).delete();items=items.filter(t=>t.id!==id);if(!col)keep();render()}catch(x){say('Could not remove it. Try again.')}};
+$('#scan').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;say('Reading your ticket…');
+try{const c=await shrink(file,1600),blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+const d=await sample.json('Read this concert ticket. Reply with only JSON with string keys artist,tour,venue,city,date (YYYY-MM-DD),sec,row,seat,price,vip ("yes" only if VIP is printed on it, or for a festival if it is a crew, staff or volunteer pass), festival ("yes" only if it is a festival ticket, with the festival name as artist), end (last festival day, YYYY-MM-DD), standing ("yes" only if it is a standing or general admission ticket). Use "" for anything not clearly printed. Never guess.',{images:[blob]});
+open();for(const el of f.elements)if(el.name&&el.type!=='checkbox'&&typeof d[el.name]==='string')el.value=d[el.name];f.standing.checked=d.standing==='yes';f.vip.checked=d.vip==='yes';f.festival.checked=d.festival==='yes';sync();say('Check the details, then save.')}catch(x){say('Could not read that ticket. You can add it by hand.')}};
+const $login=$('#login'),main=$('main');
+firebase.initializeApp({apiKey:"AIzaSyAnVj1MzjdzrwriZNWBKk3kMGLJg_Fqonk",authDomain:"createticketstub.firebaseapp.com",databaseURL:"https://createticketstub-default-rtdb.europe-west1.firebasedatabase.app",projectId:"createticketstub",appId:"1:642147806782:web:f1b285fc6c7ed9e69deb6f"});
+const ADMIN='zeacidev@gmail.com';
+const auth=firebase.auth(),db=firebase.database();let refs=[],timer;
+const vals=s=>Object.entries(s.val()||{}).map(([id,d])=>({...d,id}));
+const fail=()=>say('Could not load your data. Check the database rules.');
+auth.onAuthStateChanged(u=>{clearInterval(timer);window.onfocus=null;$('#check').hidden=true;$('#vmsg').textContent='';refs.forEach(r=>r.off());refs=[];items=[];eras=[];col=null;$login.hidden=!!u;$('#who').textContent=u?'Logged in as '+u.email:'';main.hidden=!u;f.hidden=true;$('#ef').hidden=true;$('#eraBtn').hidden=true;render();if(!u)return;
+const mine=db.ref('users/'+u.uid),shared=db.ref('eras');refs=[mine,shared];
+col={doc:id=>{const r=(id[0]==='e'?shared:mine).child(id);return{set:d=>r.set(d),delete:()=>r.remove()}}};
+mine.on('value',s=>{items=vals(s);say('');render()},fail);
+shared.on('value',s=>{eras=vals(s);drawEras();render()},fail);
+$('#verify').hidden=true;if(u.email===ADMIN){const unlock=()=>{$('#verify').hidden=true;$('#eraBtn').hidden=false};
+if(u.emailVerified)u.getIdToken(true).then(unlock,()=>say('Could not confirm admin. Sign out and in again.'));else{$('#verify').hidden=false;
+$('#send').onclick=()=>u.sendEmailVerification().then(()=>{$('#check').hidden=false;$('#vmsg').textContent='Sent. Check your spam folder too.'},x=>{$('#check').hidden=false;$('#vmsg').textContent=x.message});
+const check=async manual=>{try{await u.reload();if(auth.currentUser?.uid!==u.uid)return;if(!auth.currentUser.emailVerified){if(manual)$('#vmsg').textContent='Not verified yet. Open the link in the email first.';return}await auth.currentUser.getIdToken(true);clearInterval(timer);window.onfocus=null;unlock()}catch(x){if(manual)$('#vmsg').textContent=x.message}};
+$('#check').onclick=()=>check(true);window.onfocus=()=>check();timer=setInterval(check,5000);check()}}});
+$('#login form').onsubmit=async e=>{e.preventDefault();const g=e.target,make=e.submitter?.value==='new';$('#err').textContent='';
+try{await auth[make?'createUserWithEmailAndPassword':'signInWithEmailAndPassword'](g.elements.email.value,g.elements.pw.value)}catch(x){$('#err').textContent=x.message.replace('Firebase: ','')}};
+window.onerror=msgText=>{say('App error: '+msgText)};
+
+save=async(name,text)=>{const C=window.Capacitor;
+if(C?.isNativePlatform()){const {uri}=await C.Plugins.Filesystem.writeFile({path:name,data:text,directory:'CACHE',encoding:'utf8'});await C.Plugins.Share.share({files:[uri]});return}
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;a.click()};
+const KEYS=['artist','tour','venue','city','date','end','sec','row','seat','price','standing','unknown','vip','festival','acts','pic','name','from'];
+$('#imp').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file||!col)return;let ok=0,bad=0;say('Importing…');$('#q').value='';let why='';const n={t:0,e:0};
+let d;try{d=JSON.parse(await file.text());if(!Array.isArray(d.stubs))throw 0}catch(x){say('That is not a Stub Box export.');return}
+for(const [list,p] of [[d.stubs,'t'],[!$('#eraBtn').hidden&&Array.isArray(d.eras)?d.eras:[],'e']])for(const t of list){try{
+const o={};for(const k of KEYS)if(typeof t[k]==='string')o[k]=t[k];if(p==='e')o.era=true;
+if(!o.artist||!(p==='e'?o.from:o.date))throw 0;
+const id=new RegExp('^'+p+'[0-9]+$').test(t.id)?t.id:p+Date.now()+ok+bad;await col.doc(id).set(o);ok++;n[p]++}catch(x){bad++;why=x?.message||'missing artist or date'}}
+render();
+say('Imported '+n.t+' tickets and '+n.e+' artist photos. Showing '+document.querySelectorAll('.ticket').length+' tickets.'+(bad?' '+bad+' skipped: '+why:''))};
+$('#out').onclick=()=>auth.signOut();
+render();
+</script>
+</body>
+</html>
