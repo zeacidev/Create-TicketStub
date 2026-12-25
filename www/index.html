@@ -399,5 +399,204 @@ document.addEventListener('visibilitychange',memories);memories();
 
 })();
 </script>
+<style>
+main>#me{display:flex;align-items:center;gap:10px;margin:0 auto 14px;padding:6px 16px 8px 6px;text-transform:none;letter-spacing:0}
+.av{width:40px;height:40px;border-radius:50%;background:#1457d9 center/cover;color:#fff;display:grid;place-content:center;font-weight:800;flex:none}
+#prof{max-width:640px;margin:auto;padding:16px;font-family:var(--stub)}
+#prof .sheet{box-shadow:0 8px 30px #0003}
+#prof .tear::before,#prof .tear::after{background:var(--bg)}
+#pback0{margin-bottom:12px}
+#pshows h3{margin:22px 0 8px;text-transform:uppercase}
+#pshows button{display:flex;justify-content:space-between;gap:12px;width:100%;margin-bottom:8px;text-align:left;background:var(--paper);color:#111;border-left:8px solid #1457d9;overflow-wrap:anywhere}
+#pshows span:last-child{white-space:nowrap}
+#prof .vmain{text-align:center;overflow-wrap:anywhere}
+#prof .av{width:112px;height:112px;font-size:48px;margin:0 auto}
+#prof .facts{text-align:left;margin-top:14px}
+#prof form{margin:0;box-shadow:none}
+#prof form::before{content:"Your profile"}
+#prof .av{border:5px solid #fff;box-shadow:0 4px 14px #0005;width:124px;height:124px}
+#prof #pname{margin:12px 0 6px}
+#puser{display:inline-block;padding:4px 12px;border:2px dashed #1457d9;border-radius:6px;color:#1457d9;font-weight:700;text-transform:none}
+#prof #pstats{gap:8px;text-align:center}
+.facts#pstats div{border:1px dashed #9999;border-radius:6px;padding:10px 6px;font-size:30px}
+.facts#pstats div.full{font-size:20px}
+#pf .av{grid-column:1/-1;justify-self:center}
+#pf .pick{grid-column:1/-1;justify-self:center;background:#1457d9;color:#fff}
+#pstat{margin:-6px 0 0;font-weight:700;min-height:1.2em}
+#pstat.good{color:#137333}#pstat.bad{color:#b3261e}
+#pf .save:disabled{opacity:.45;cursor:default}
+#prof .row{display:flex;gap:8px;justify-content:center;margin-top:14px}
+</style>
+<section id="prof" aria-label="Profile" hidden>
+<button type="button" id="pback0">Back to collection</button>
+<div id="pshow"><div class="sheet"><div class="vband"><span>Profile</span><span id="psince"></span></div>
+<div class="vmain"><div class="av" id="pav"></div><h2 id="pname"></h2><div id="puser"></div><div class="facts" id="pstats"></div>
+<div class="row"><button type="button" id="pedit">Edit profile</button></div></div>
+<div class="tear"></div><div class="code"></div><div class="serial" id="pserial"></div></div>
+<div id="pshows"></div></div>
+<div id="pfriend" hidden></div>
+<form id="pf" hidden>
+<div class="av" id="pprev"></div>
+<label class="btn pick">Choose photo<input type="file" id="pfile" accept="image/*" hidden></label>
+<button type="button" class="wide quiet" id="pnopic">Remove photo</button>
+<label class="wide">Display name<input name="display" maxlength="30" required></label>
+<label class="wide">Username (3-20: letters, numbers, _)<input name="username" maxlength="20" autocapitalize="none" autocomplete="off" spellcheck="false" required></label>
+<p class="wide" id="pstat" role="status"></p>
+<p class="wide" id="perr" role="alert"></p>
+<button type="button" class="quiet" id="pback">Cancel</button><button class="save">Save profile</button>
+<button type="button" class="wide quiet" id="pout">Sign out</button>
+</form>
+</section>
+<script>
+(()=>{
+const box=$('#prof'),form=$('#pf'),card=$('#pshow'),err=$('#perr');
+let me=null,ref=null,newPic='',required=false,busy=false;
+const chip=document.createElement('button');chip.type='button';chip.id='me';chip.hidden=true;$('main h1').after(chip);
+const avatar=(el,p)=>{const ok=/^data:image\/[a-z]+;base64,[\w+\/=]+$/.test(p?.pic||'');el.style.backgroundImage=ok?`url("${p.pic}")`:'';el.textContent=ok?'':[...(p?.display||'?')][0].toUpperCase()};
+function drawChip(){chip.innerHTML=`<span class="av"></span><span>${esc(me?.display||'Set up profile')}</span>`;avatar(chip.firstChild,me);chip.hidden=false}
+function summary(list){const today=new Date().toLocaleDateString('sv'),past=list.filter(t=>t.date<=today),seen=new Map(),venues=new Set();
+for(const t of past){for(const a of t.festival?tags(t):[t.artist]){const k=String(a).trim().toLowerCase();if(k)seen.set(k,{n:a,c:(seen.get(k)?.c||0)+1})}if(t.venue)venues.add(String(t.venue).trim().toLowerCase())}
+const top=[...seen.values()].sort((a,b)=>b.c-a.c)[0],first=past.map(t=>t.date).sort()[0];
+return{since:first?'Going since '+first.slice(0,4):'',html:[['Shows',past.length],['Artists seen',seen.size],['Venues',venues.size],['Festivals',past.filter(t=>t.festival).length],['Most seen',top&&top.c>1?`${top.n} (${top.c} times)`:'']].filter(x=>x[1]!=='').map(x=>`<div${x[0]==='Most seen'?' class="full"':''}><small>${x[0]}</small>${esc(String(x[1]))}</div>`).join('')}}
+function stats(){const s=summary(items);$('#psince').textContent=s.since;$('#pstats').innerHTML=s.html}
+window.profileKit={avatar,summary,show(){if(required)return false;card.hidden=true;form.hidden=true;$('#pfriend').hidden=false;$('#pback0').hidden=false;page();scrollTo(0,0);return true}};
+let seq=0,wait;
+const typed=()=>form.elements.username.value.trim().replace(/^@/,'').toLowerCase();
+function status(text,kind=''){const p=$('#pstat');p.textContent=text;p.className='wide '+kind;form.querySelector('.save').disabled=kind==='bad'}
+function check(){clearTimeout(wait);const n=++seq,name=typed();
+if(!name)return status('');
+if(!/^[a-z0-9_]{3,20}$/.test(name))return status('Use 3-20 letters, numbers or _.','bad');
+if(name===me?.username)return status('This is your current username.','good');
+status('Checking…');
+wait=setTimeout(async()=>{try{const v=(await db.ref('usernames/'+name).once('value')).val();if(n!==seq)return;
+v&&v!==auth.currentUser?.uid?status('@'+name+' is already taken.','bad'):status('@'+name+' is available.','good')}
+catch(x){if(n===seq)status('Could not check that name. Check the database rules.')}},350)}
+const preview=()=>avatar($('#pprev'),{display:form.elements.display.value.trim(),pic:newPic});
+form.elements.username.oninput=check;form.elements.display.oninput=preview;
+let back=0;
+function page(){if(!box.hidden)return;back=scrollY;box.hidden=false;$('main').hidden=true;if(!required)history.pushState({prof:1},'');scrollTo(0,0)}
+function hide(){if(box.hidden)return;box.hidden=true;$('main').hidden=!auth.currentUser;render();scrollTo(0,back)}
+const leave=()=>history.state?.prof?history.back():hide();
+addEventListener('popstate',()=>{if(history.state?.prof&&me){view();page()}else if(!required)hide()});
+function shows(){const today=new Date().toLocaleDateString('sv'),by=[...items].sort((a,b)=>a.date.localeCompare(b.date));
+const group=(title,l)=>l.length?`<h3>${title}</h3>`+l.map(t=>`<button type="button" data-id="${esc(t.id)}"><span>${esc(t.artist)}</span><span>${esc(new Date(t.date+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}))}</span></button>`).join(''):'';
+$('#pshows').innerHTML=group('Coming up',by.filter(t=>t.date>today).slice(0,3))+group('Latest shows',by.filter(t=>t.date<=today).reverse().slice(0,5))}
+$('#pshows').onclick=e=>{const id=e.target.closest('button')?.dataset.id;if(!id)return;$('#q').value='';render();[...document.querySelectorAll('#list [data-del]')].find(x=>x.dataset.del===id)?.closest('.node').querySelector('article').click()};
+new MutationObserver(()=>{if(me&&!box.hidden&&!card.hidden){stats();shows()}}).observe($('#list'),{childList:true});
+function view(){card.hidden=false;$('#pfriend').hidden=true;form.hidden=true;$('#pback0').hidden=false;shows();avatar($('#pav'),me);$('#pname').textContent=me.display;$('#puser').textContent='@'+me.username;$('#pserial').textContent=me.username.toUpperCase();stats()}
+function edit(){card.hidden=true;$('#pfriend').hidden=true;form.hidden=false;form.reset();err.textContent='';newPic=me?.pic||'';form.elements.display.value=me?.display||'';form.elements.username.value=me?.username||'';
+required=!me;$('#pback0').hidden=true;$('#pback').hidden=required;$('#pout').hidden=!required;$('#pnopic').hidden=!newPic;preview();check()}
+const open=()=>{me?view():edit();page()};
+chip.onclick=open;$('#pedit').onclick=edit;$('#pback').onclick=()=>me?view():leave();$('#pback0').onclick=leave;
+$('#pout').onclick=()=>auth.signOut();
+$('#pnopic').onclick=()=>{newPic='';$('#pfile').value='';$('#pnopic').hidden=true;preview()};
+$('#pfile').onchange=async e=>{const file=e.target.files[0];if(!file)return;busy=true;try{const c=await shrink(file,1024),s=Math.min(c.width,c.height),o=document.createElement('canvas');o.width=o.height=256;o.getContext('2d').drawImage(c,(c.width-s)/2,(c.height-s)/2,s,s,0,0,256,256);newPic=o.toDataURL('image/jpeg',.75);$('#pnopic').hidden=false;err.textContent='';preview()}catch(x){err.textContent='Could not read that photo. Try a JPEG or PNG.'}busy=false};
+form.onsubmit=async e=>{e.preventDefault();if(busy)return;
+const display=form.elements.display.value.trim(),username=form.elements.username.value.trim().replace(/^@/,'').toLowerCase(),uid=auth.currentUser.uid,old=me?.username;
+if(!display){err.textContent='Enter a display name.';return}
+if(!/^[a-z0-9_]{3,20}$/.test(username)){err.textContent='Username needs 3-20 letters, numbers or _.';return}
+busy=true;err.textContent='Saving…';const claim=db.ref('usernames/'+username);
+try{const r=await claim.transaction(v=>v===null||v===uid?uid:undefined,undefined,false);
+if(!r.committed){clearTimeout(wait);seq++;err.textContent='';status('@'+username+' is already taken.','bad')}
+else{const p={display,username,pic:newPic};
+try{await db.ref('profiles/'+uid).set(p)}catch(x){if(username!==old)await claim.remove();throw x}
+if(old&&old!==username)await db.ref('usernames/'+old).remove().catch(()=>{});
+me=p;required=false;drawChip();view()}}
+catch(x){err.textContent='Could not save your profile. Check your connection and the database rules.';required=false;$('#pback').hidden=false}
+busy=false};
+auth.onAuthStateChanged(u=>{ref?.off();ref=null;me=null;busy=false;required=false;box.hidden=true;if(history.state?.prof)history.replaceState(null,'');chip.hidden=true;if(!u)return;
+ref=db.ref('profiles/'+u.uid);ref.on('value',s=>{me=s.val();drawChip();if(!me&&box.hidden)open();else if(!box.hidden&&!card.hidden&&me)view()},()=>drawChip())});
+})();
+</script>
+<style>
+#me.new::after{content:"Friend request";background:#d6246e;color:#fff;border-radius:99px;padding:2px 8px;font-size:12px}
+#fstrip{display:flex;gap:10px;overflow-x:auto;margin:0 0 16px;padding-bottom:4px}
+#fstrip button{flex:0 0 150px;display:flex;flex-direction:column;align-items:center;gap:5px;background:#fbfaf5;color:#111;border-top:8px solid #1457d9;padding:10px 8px;text-transform:none;letter-spacing:0;overflow-wrap:anywhere}
+#fstrip button.soon{border-top-color:#d6246e}
+#fstrip .av{width:56px;height:56px;font-size:24px}
+#fstrip small{font-weight:400;border-top:2px dashed #9996;padding-top:5px;width:100%}
+#fopen{margin-top:12px}
+.fadd,.frow{display:flex;gap:8px;align-items:center;margin-top:10px;text-align:left;text-transform:none}
+.fadd input{flex:1;background:#fff;color:#111}
+.frow{border:2px dashed #d6246e;border-radius:6px;padding:8px;flex-wrap:wrap}
+.frow .who{flex:1 1 150px;display:flex;gap:10px;align-items:center}
+#prof .frow .av{width:40px;height:40px;font-size:18px;border-width:2px;margin:0}
+.frow .quiet{color:#1457d9}
+#pfriend h3{text-transform:uppercase;margin:24px 0 0}
+#pfriend .ticket{margin-top:10px}
+#fremove{display:block;margin:24px auto}
+</style>
+<script>
+(()=>{
+const kit=window.profileKit,view=$('#pfriend');
+const box=document.createElement('div');
+box.innerHTML='<button type="button" id="fopen" aria-expanded="false">Add friend</button><div id="fpanel" hidden><div class="fadd"><input id="fname" placeholder="Friend’s username" aria-label="Friend’s username" autocapitalize="none" autocomplete="off" maxlength="21"><button type="button" id="fsend">Send</button></div></div><p id="fmsg" role="status"></p><div id="freqs"></div>';
+$('#puser').after(box);
+const strip=document.createElement('section');strip.id='fstrip';strip.hidden=true;strip.setAttribute('aria-label','Friends');$('#me').after(strip);
+let uid=null,refs=[],shared=new Map(),people=new Map(),gen=0,run=0;
+const msg=t=>$('#fmsg').textContent=t,val=async p=>(await db.ref(p).once('value')).val();
+const fail=()=>msg('Friends could not load. Check the database rules.');
+const today=()=>new Date().toLocaleDateString('sv');
+const listOf=d=>Object.entries(d||{}).map(([id,t])=>({...t,id})).filter(t=>typeof t.artist==='string'&&typeof t.date==='string').sort((a,b)=>a.date.localeCompare(b.date));
+const nice=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+const nextOf=l=>l.find(t=>(t.end||t.date)>=today());
+function drawStrip(){const all=[...people].map(([id,p])=>{const l=listOf(shared.get(id));return{id,p,next:nextOf(l),last:l.filter(t=>t.date<today()).pop()}});
+all.sort((a,b)=>(a.next?.date||'9999').localeCompare(b.next?.date||'9999')||String(b.last?.date||'').localeCompare(a.last?.date||''));
+const at=strip.scrollLeft;strip.innerHTML='';strip.hidden=!all.length;
+for(const f of all){const t=f.next||f.last,b=document.createElement('button');b.type='button';b.className=f.next?'soon':'';
+b.innerHTML=`<span class="av"></span><span>${esc(f.p.display)}</span><small>${t?`${f.next?'Going to':'Last saw'} ${esc(t.artist)}<br>${esc(nice(t.date))}`:'No shows yet'}</small>`;
+kit.avatar(b.firstChild,f.p);b.onclick=()=>openFriend(f.id);strip.append(b)}strip.scrollLeft=at}
+function ticket(t){const pic=eraPic(t),acts=tags(t);
+return `<article class="ticket${t.festival?' fest':''}"><div class="band"><span>${t.festival?'Festival':'Admit one'}</span><span>${(t.end||t.date)>today()?'Upcoming ':''}${esc(t.date.slice(0,4))}</span></div><div class="body">${/^data:image\//.test(pic)?`<img src="${esc(pic)}" alt="">`:''}<div>${esc(t.tour)}</div><h2>${esc(t.artist)}</h2><strong>${esc(t.venue)}</strong><div>${esc(t.city)}</div><div>${esc(nice(t.date))}${t.end>t.date?' to '+esc(nice(t.end)):''}</div>${acts.length?`<div>Saw: ${esc(acts.join(', '))}</div>`:''}</div><div class="stub"><span>${t.festival?'Fest':'Show'}</span>${bars(t.id)}<span>${esc(t.date)}</span></div></article>`}
+async function openFriend(id){const p=people.get(id),n=++run;if(!p||!kit.show())return;
+const list=listOf(shared.get(id)),s=kit.summary(list),now=today(),past=list.filter(t=>t.date<=now).reverse(),coming=list.filter(t=>t.date>now);
+const low=a=>String(a).trim().toLowerCase(),acts=l=>l.flatMap(t=>t.festival?tags(t):[t.artist]);
+const mine=items.filter(t=>t.date<=now),myKeys=new Set(mine.map(t=>t.date+'|'+low(t.artist))),myActs=new Set(acts(mine).map(low));
+const theirs=new Map(acts(past).map(a=>[low(a),a]));
+const both=[...theirs].filter(([k])=>myActs.has(k)).map(x=>x[1]),missed=[...theirs].filter(([k])=>!myActs.has(k)).map(x=>x[1]),together=past.filter(t=>myKeys.has(t.date+'|'+low(t.artist)));
+const year=past.filter(t=>t.date.startsWith(now.slice(0,4))).length;
+const line=(label,value)=>value?`<div class="full"><small>${label}</small>${esc(value)}</div>`:'';
+const group=(title,l)=>l.length?`<h3>${title}</h3>${l.map(ticket).join('')}`:'';
+view.innerHTML=`<div class="sheet"><div class="vband"><span>Friend</span><span>${esc(s.since)}</span></div><div class="vmain"><div class="av"></div><h2>${esc(p.display)}</h2><div>@${esc(p.username)}</div><div class="facts" id="pstats">${s.html}${line('Shows this year',year||'')}${line('Seen that you haven’t',missed.slice(0,8).join(', ')+(missed.length>8?` and ${missed.length-8} more`:''))}${line('You’ve both seen',both.join(', '))}${line('Shows you were both at',together.length||'')}</div></div><div class="tear"></div><div class="code"></div><div class="serial">${esc(String(p.username).toUpperCase())}</div></div>
+${group('Coming up',coming)}${group('Where they’ve been',past)}${list.length?'':'<p>No shows shared yet.</p>'}<button type="button" class="quiet" id="fremove">Remove friend</button>`;
+kit.avatar(view.querySelector('.av'),p);if(typeof fitNames==='function')fitNames();
+$('#fremove').onclick=async e=>{const b=e.target;if(b.textContent==='Remove friend'){b.textContent='Tap again to remove';return}
+try{await db.ref().update({[`friends/${uid}/${id}`]:null,[`friends/${id}/${uid}`]:null});if(n===run)$('#pback0').click()}catch(x){b.textContent='Could not remove'}}}
+const accept=id=>db.ref().update({[`friends/${uid}/${id}`]:true,[`friends/${id}/${uid}`]:true,[`requests/${uid}/${id}`]:null});
+async function add(){const name=$('#fname').value.trim().replace(/^@/,'').toLowerCase(),b=$('#fsend');
+if(!/^[a-z0-9_]{3,20}$/.test(name))return msg('Enter their full username.');
+b.disabled=true;msg('Looking…');
+try{const id=await val('usernames/'+name);
+if(!id)msg('No one has the username @'+name+'.');
+else if(id===uid)msg('That is you.');
+else if(await val(`friends/${uid}/${id}`))msg('You are already friends.');
+else if(await val(`requests/${uid}/${id}`)){await accept(id);msg('You are now friends with @'+name+'.')}
+else{await db.ref(`requests/${id}/${uid}`).set(true);msg('Request sent to @'+name+'.');$('#fname').value=''}}
+catch(x){msg('Could not send that. Check your connection and the database rules.')}
+b.disabled=false}
+$('#fopen').onclick=()=>{const p=$('#fpanel');p.hidden=!p.hidden;$('#fopen').setAttribute('aria-expanded',!p.hidden);msg('');if(!p.hidden)$('#fname').focus()};
+$('#fsend').onclick=add;$('#fname').onkeydown=e=>{if(e.key==='Enter')add()};
+async function requests(ids){const n=++gen,u=uid;const list=await Promise.all(ids.map(async id=>({id,p:await val('profiles/'+id).catch(()=>null)})));
+if(n!==gen||u!==uid)return;$('#freqs').innerHTML='';
+for(const {id,p} of list){if(!p)continue;const row=document.createElement('div');row.className='frow';row.dataset.id=id;
+row.innerHTML=`<span class="who"><span class="av"></span><span>${esc(p.display)}<br><small>@${esc(p.username)} wants to be friends</small></span></span><button type="button" data-do="yes">Accept</button><button type="button" class="quiet" data-do="no">Ignore</button>`;
+kit.avatar(row.querySelector('.av'),p);$('#freqs').append(row)}}
+$('#freqs').onclick=async e=>{const b=e.target.closest('[data-do]');if(!b)return;const id=b.closest('.frow').dataset.id;
+try{if(b.dataset.do==='yes')await accept(id);else await db.ref(`requests/${uid}/${id}`).remove();msg('')}catch(x){msg('That did not work. Try again.')}};
+const watch=(path,fn,no=fail)=>{const r=db.ref(path);refs.push(r);r.on('value',s=>fn(s.val()),no);return r};
+let friendRefs=[];
+function friends(ids){const u=uid;friendRefs.forEach(r=>r.off());friendRefs=[];
+for(const id of [...people.keys()])if(!ids.includes(id)){people.delete(id);shared.delete(id)}
+drawStrip();
+for(const id of ids){const on=(path,fn)=>{const r=db.ref(path+id);friendRefs.push(r);r.on('value',s=>{if(u===uid){fn(s.val());drawStrip()}},()=>{})};
+on('profiles/',p=>p?people.set(id,p):people.delete(id));on('shared/',d=>shared.set(id,d))}}
+auth.onAuthStateChanged(u=>{[...refs,...friendRefs].forEach(r=>r.off());refs=[];friendRefs=[];people.clear();shared.clear();uid=u?.uid||null;run++;gen++;drawStrip();
+view.hidden=true;view.innerHTML='';$('#freqs').innerHTML='';$('#fpanel').hidden=true;$('#fname').value='';msg('');$('#fsend').disabled=false;$('#me').classList.remove('new');if(!u)return;
+watch('requests/'+u.uid,v=>{const ids=Object.keys(v||{});$('#me').classList.toggle('new',!!ids.length);requests(ids)});
+watch('friends/'+u.uid,v=>friends(Object.keys(v||{})));
+watch('users/'+u.uid,v=>{const out={};for(const [id,t] of Object.entries(v||{})){const o={};for(const k of ['artist','tour','venue','city','date','end','festival','acts'])if(t[k])o[k]=t[k];out[id]=o}
+db.ref('shared/'+u.uid).set(out).catch(()=>msg('Your shows are not being shared yet. Check the database rules.'))})});
+})();
+</script>
 </body>
 </html>
