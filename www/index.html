@@ -235,7 +235,7 @@ if(b.dataset.tags){openTags=openTags===b.dataset.tags?null:b.dataset.tags;return
 if(b.dataset.x)return saveTags(b.dataset.id,tags(items.find(t=>t.id===b.dataset.id)).filter((a,n)=>n!==+b.dataset.x));
 if(b.dataset.edit)return open(items.find(t=>t.id===b.dataset.edit));
 if(b.textContent==='Remove'){b.textContent='Tap again to remove';return}
-const id=b.dataset.del;try{if(col)await col.doc(id).delete();items=items.filter(t=>t.id!==id);if(!col)keep();render()}catch(x){say('Could not remove it. Try again.')}};
+const id=b.dataset.del;try{if(col)await col.doc(id).delete();db.ref('photos/'+auth.currentUser.uid+'/'+id).remove().catch(()=>{});items=items.filter(t=>t.id!==id);if(!col)keep();render()}catch(x){say('Could not remove it. Try again.')}};
 $('#scan').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;say('Reading your ticket…');
 try{const c=await shrink(file,1600),blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));
 const d=await sample.json('Read this concert ticket. Reply with only JSON with string keys artist,tour,venue,city,date (YYYY-MM-DD),sec,row,seat,price,vip ("yes" only if VIP is printed on it, or for a festival if it is a crew, staff or volunteer pass), festival ("yes" only if it is a festival ticket, with the festival name as artist), end (last festival day, YYYY-MM-DD), standing ("yes" only if it is a standing or general admission ticket). Use "" for anything not clearly printed. Never guess.',{images:[blob]});
@@ -274,6 +274,130 @@ render();
 say('Imported '+n.t+' tickets and '+n.e+' artist photos. Showing '+document.querySelectorAll('.ticket').length+' tickets.'+(bad?' '+bad+' skipped: '+why:''))};
 $('#out').onclick=()=>auth.signOut();
 render();
+</script>
+<style>
+.node .ticket{cursor:pointer}
+#view{box-sizing:border-box;width:min(640px,100%);max-width:100%;height:100%;max-height:100%;margin:auto;padding:16px;border:0;background:var(--bg);color:var(--ink);overflow-y:auto}
+#view::backdrop,#big::backdrop{background:#000c}
+#view a{color:var(--blue);display:inline-block;margin-right:14px}
+#vgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+#vgrid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;cursor:pointer;display:block}
+#big{border:0;padding:8px;background:#000;max-width:95%;max-height:95%}
+#big img{display:block;max-width:100%;max-height:75vh;margin:auto}
+</style>
+<style id="stubui">
+:root{--paper:#fbfaf5;--stub:"Roboto Condensed","Roboto","Arial Narrow",sans-serif}
+button,.btn{font-family:var(--stub);text-transform:uppercase;letter-spacing:.06em;border-radius:6px}
+main>button,main>.btn{border-radius:6px;background:var(--paper);color:#111;box-shadow:inset 0 -4px 0 #1457d9,0 4px 12px #0004;padding:12px 16px 14px}
+main>#add{background:#1457d9;color:#fff;box-shadow:inset 0 -4px 0 #0003,0 4px 12px #0004}
+#q{font-family:var(--stub);text-transform:uppercase;letter-spacing:.06em;background:var(--paper);color:#111;border:0;border-left:8px solid #1457d9;border-radius:6px}
+form{--panel:#fff;--bg:#fff;--ink:#111;--blue:#1457d9;background:var(--paper);color:#111;border-radius:8px;font-family:var(--stub);overflow:hidden}
+form::before{content:"Admit one";grid-column:1/-1;margin:-20px -16px 4px;padding:9px 16px;background:#1457d9;color:#fff;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+#f::before{content:"Admit one · Your show"}#ef::before{content:"Artist photos"}
+form h3,form label{text-transform:uppercase;letter-spacing:.05em}
+form h3{border-top:3px dashed #9996;padding-top:12px}
+#eras summary{padding:8px;border:1px dashed #9999;border-radius:6px;text-transform:uppercase}
+.node .actions .quiet{font-family:var(--stub)}
+.tags{font-family:var(--stub)}
+#view{padding:12px;padding-top:calc(12px + env(safe-area-inset-top,0px));background:#10131bf2;color:#111;font-family:var(--stub);text-transform:uppercase}
+#vclose{position:sticky;top:0;z-index:2;display:block;margin:0 0 10px auto;background:var(--paper);color:#111}
+.sheet,.roll{background:var(--paper);color:#111;border-radius:10px;overflow:hidden;--band:#1457d9;--bandink:#fff}
+.sheet.fest{--band:#d6246e}
+.sheet.vip{background:#121110;color:#f1d58a;--band:#c9a24b;--bandink:#121110;border:1px solid #c9a24b}
+.sheet.crew{background:#e9ff70;color:#111;--band:#111;--bandink:#e9ff70}
+.vband{display:flex;justify-content:space-between;gap:8px;padding:10px 16px;background:var(--band,#1457d9);color:var(--bandink,#fff);font-weight:800;letter-spacing:.08em}
+.hero{display:block;width:100%;max-height:42vh;object-fit:cover;object-position:top;filter:grayscale(1) contrast(1.15)}
+.vmain{padding:14px 16px}
+.vmain h2{font-size:clamp(30px,10vw,52px);line-height:1;margin:4px 0 14px;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.facts div{font-size:19px;font-weight:700}.facts small,.vmain small{display:block;font-size:11px;font-weight:400;opacity:.7;letter-spacing:.1em}
+.facts .full{grid-column:1/-1}
+.tear{position:relative;border-top:3px dashed #8888;margin:4px 0}
+.tear::before,.tear::after{content:"";position:absolute;top:-13px;width:24px;height:24px;border-radius:50%;background:#10131b}
+.tear::before{left:-13px}.tear::after{right:-13px}
+.code{height:54px;margin:14px 16px 4px;background:repeating-linear-gradient(90deg,currentColor 0 3px,transparent 3px 5px,currentColor 5px 6px,transparent 6px 10px,currentColor 10px 15px,transparent 15px 17px)}
+.serial{text-align:center;letter-spacing:.35em;font-size:12px;padding-bottom:12px}
+#view .vmain a{display:inline-block;margin:14px 8px 0 0;padding:10px 14px;border:2px solid currentColor;border-radius:6px;color:inherit;text-decoration:none;font-weight:700}
+.vmain ul{padding-left:18px}
+.roll{margin-top:14px;padding-bottom:14px}
+.roll>.btn,.roll>#vmsg2{margin:14px 0 0 14px}
+#view .roll #vgrid{padding:0 14px;gap:10px}
+#vgrid img{border:5px solid #fff;border-bottom-width:18px;border-radius:2px;box-sizing:border-box;box-shadow:0 3px 10px #0005}
+#vgrid:empty::after{content:"No photos from this night yet";grid-column:1/-1;border:2px dashed #9999;border-radius:6px;padding:22px;text-align:center;margin-top:12px}
+#big{background:var(--paper);border-radius:6px;padding:10px 10px 14px;text-align:center}
+#big button{margin-top:10px}
+#memories{margin:0 0 16px}
+.mtrack{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.mtrack::-webkit-scrollbar{display:none}
+#memories .mcard{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;flex-direction:column;padding:0;text-align:left;background:#fbfaf5;color:#111;border-radius:12px;overflow:hidden}
+.mcard span{display:block}
+.mcard .mband,.mcard .mfoot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px}
+.mband{background:linear-gradient(90deg,#1457d9,#7b2ff7,#d6246e);color:#fff;font-weight:800}
+.mcard .mart{position:relative;height:250px;background:repeating-linear-gradient(135deg,#ffffff14 0 12px,transparent 12px 24px),linear-gradient(135deg,#1457d9,#7b2ff7,#d6246e)}
+.mart img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.mcard .mtext{position:absolute;left:0;right:0;bottom:0;padding:50px 14px 12px;background:linear-gradient(transparent,#000d 60%);color:#fff;overflow-wrap:anywhere}
+.mtext small{display:block;font-size:14px;color:#ffd75e}.mtext strong{display:block;font-size:clamp(30px,9vw,46px);line-height:1.05}
+.mcard .mstamp{position:absolute;top:14px;right:14px;transform:rotate(12deg);border:3px double #fff;border-radius:50%;width:76px;height:76px;display:grid;place-content:center;text-align:center;font-size:14px;line-height:1.1;color:#fff;background:#d6246ee6;box-shadow:0 3px 10px #0006}
+.mcard .mfoot{border-top:3px dashed #9996;font-size:13px}.mfoot b{color:#1457d9;white-space:nowrap}
+.mdots{display:flex;justify-content:center}
+#memories .mdots button{width:24px;height:24px;padding:0;background:radial-gradient(circle,#8889 4px,transparent 5px)}
+#memories .mdots button.on{background:radial-gradient(circle,#1457d9 5px,transparent 6px)}
+</style>
+<dialog id="view"><button type="button" id="vclose">Close</button><div id="vinfo"></div>
+<div class="roll"><div class="vband"><span>Photos from the night</span></div><label class="btn">Add photos<input type="file" id="vadd" accept="image/*" multiple hidden></label> <span id="vmsg2" role="status"></span><div id="vgrid"></div></div></dialog>
+<dialog id="big"><img alt="Photo from the night"><button type="button" id="bclose">Close</button> <button type="button" id="bdel">Delete photo</button></dialog>
+<script>
+(()=>{
+const view=$('#view'),big=$('#big'),grid=$('#vgrid'),note=$('#vmsg2');
+let current=null,openPhoto=null,dbp=null;
+const open_=()=>dbp||=new Promise((ok,no)=>{const r=indexedDB.open('stubbox-photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p',{autoIncrement:true}).createIndex('show','show');r.onsuccess=()=>ok(r.result);r.onerror=()=>{dbp=null;no(r.error)}});
+const run=async(mode,fn)=>{const d=await open_();return new Promise((ok,no)=>{const t=d.transaction('p',mode),r=fn(t.objectStore('p'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})};
+const showKey=id=>(auth.currentUser?.uid||'local')+'/'+id;
+const cloud=key=>db.ref('photos/'+key);
+const asData=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(blob)});
+async function localPhotos(key){const d=await open_(),out=[];await new Promise((ok,no)=>{const t=d.transaction('p'),r=t.objectStore('p').index('show').openCursor(IDBKeyRange.only(key));r.onsuccess=()=>{const c=r.result;if(c){out.push({id:c.primaryKey,blob:c.value.blob});c.continue()}};t.oncomplete=ok;t.onerror=()=>no(t.error)});return out}
+async function upload(key){for(const p of await localPhotos(key).catch(()=>[])){await cloud(key).child('old'+p.id).set(await asData(p.blob));await run('readwrite',s=>s.delete(p.id))}}
+async function photos(){const key=current;try{await upload(key).catch(()=>{note.textContent='Older photos on this device have not uploaded yet.'});const snap=await cloud(key).once('value');if(key!==current)return;grid.innerHTML='';
+for(const [id,src] of Object.entries(snap.val()||{})){if(!/^data:image\//.test(src))continue;const i=new Image();i.src=src;i.alt='Photo from the night';i.onclick=()=>{openPhoto=id;big.querySelector('img').src=src;$('#bdel').textContent='Delete photo';big.showModal()};grid.append(i)}}catch(e){note.textContent='Could not load your photos. Check the database rules.'}}
+function show(t){current=showKey(t.id);note.textContent='';grid.innerHTML='';
+const day=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const same=(a,b)=>String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase();
+const others=(key)=>items.filter(x=>x.id!==t.id&&t[key]&&same(x[key],t[key])).sort((a,b)=>b.date.localeCompare(a.date));
+const list=(title,l,label)=>l.length?`<p><strong>${title}</strong></p><ul>${l.map(x=>`<li>${esc(label(x))}, ${esc(day(x.date))}</li>`).join('')}</ul>`:'';
+const pic=t.pic||eraPic(t),q=encodeURIComponent;
+const facts=[['Tour',t.tour],['Date',day(t.date)+(t.end>t.date?' to '+day(t.end):'')],['Venue',t.venue],['City',t.city],['Section',t.sec],['Row',t.row],['Seat',t.seat],['Price',t.price],['Artists I saw',tags(t).join(', ')]].filter(x=>x[1]);
+const upcoming=(t.end||t.date)>new Date().toLocaleDateString('sv');
+const info=[['Venue',t.venue],['City',t.city],['Date',day(t.date)+(t.end>t.date?' to '+day(t.end):''),1],['Section',t.sec],['Row',t.row],['Seat',t.seat],['Entry',t.standing?'Standing':t.festival?(t.vip?'Crew':'Festival pass'):''],['Price',t.price],['Artists I saw',tags(t).join(', '),1]].filter(x=>x[1]);
+$('#vinfo').innerHTML=`<div class="sheet${t.festival?' fest':''}${t.vip?(t.festival?' crew':' vip'):''}"><div class="vband"><span>${t.vip?(t.festival?'Crew':'★ VIP ★'):'Admit one'}</span><span>${upcoming?'Upcoming ':''}${esc(t.date.slice(0,4))}</span></div>
+${/^data:image\//.test(pic)?`<img class="hero" src="${esc(pic)}" alt="">`:''}<div class="vmain">${t.tour?`<div>${esc(t.tour)}</div>`:''}<h2>${esc(t.artist)}</h2><div class="facts">${info.map(x=>`<div${x[2]?' class="full"':''}><small>${x[0]}</small>${esc(x[1])}</div>`).join('')}</div>
+<a target="_blank" rel="noopener" href="https://www.google.com/search?q=${q(t.artist+(t.festival?' festival':' artist'))}">About the ${t.festival?'festival':'artist'}</a>${t.venue?`<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${q(t.venue+' '+(t.city||''))}">Venue on map</a>`:''}
+${list('Your other shows with '+esc(t.artist),others('artist'),x=>x.venue||x.artist)}${list('Your other shows at '+esc(t.venue),others('venue'),x=>x.artist)}</div>
+<div class="tear"></div><div class="code"></div><div class="serial">${esc(t.date)}</div></div>`;
+view.showModal();view.scrollTop=0;photos()}
+$('#list').addEventListener('click',e=>{const a=e.target.closest('article.ticket');if(!a||e.target.closest('.fest .stub'))return;const id=a.parentNode.querySelector('[data-del]')?.dataset.del,t=items.find(x=>x.id===id);if(t)show(t)});
+$('#vadd').onchange=async e=>{const files=[...e.target.files],key=current;e.target.value='';let done=0,bad=0;navigator.storage?.persist?.();
+for(const file of files){note.textContent=`Adding ${done+bad+1} of ${files.length}…`;try{const c=await shrink(file,1280);await cloud(key).push().set(c.toDataURL('image/jpeg',.75));done++}catch(x){bad++}}
+note.textContent=bad?`${bad} could not be added. Check your connection and the database rules.`:'';if(key===current)photos()};
+$('#vclose').onclick=()=>view.close();
+$('#bclose').onclick=()=>big.close();
+$('#bdel').onclick=async e=>{const b=e.target;if(b.textContent==='Delete photo'){b.textContent='Tap again to delete';return}try{await cloud(current).child(openPhoto).remove();big.close();photos()}catch(x){b.textContent='Could not delete'}};
+auth.onAuthStateChanged(()=>{big.close();view.close()});
+const mem=document.createElement('section');mem.id='memories';mem.hidden=true;mem.setAttribute('aria-label','Memories');
+mem.innerHTML='<div class="mtrack"></div><div class="mdots"></div>';$('#wall').before(mem);
+const track=mem.firstChild,dots=mem.lastChild;let memKey='';
+function memories(){const now=new Date(),md=now.toLocaleDateString('sv').slice(5),y=now.getFullYear();
+const days=[md];if(md==='02-28'&&new Date(y,1,29).getMonth()!==1)days.push('02-29');
+const l=items.filter(t=>days.includes(String(t.date).slice(5))&&+t.date.slice(0,4)<y).sort((a,b)=>b.date.localeCompare(a.date));
+const cards=l.map(t=>{const n=y-t.date.slice(0,4),p=t.pic||eraPic(t);const img=/^data:image\//.test(p)?`<img src="${esc(p)}" alt="">`:'';
+return {t,html:`<span class="mband"><span>★ On this day ★</span><span>${esc(t.date.slice(0,4))}</span></span><span class="mart">${img}<span class="mstamp">I was<br>there</span><span class="mtext"><small>${n} year${n>1?'s':''} ago today, you ${t.festival?'were at':'saw'}</small><strong>${esc(t.artist)}!</strong></span></span><span class="mfoot"><span>${esc([t.venue,t.city].filter(Boolean).join(' · '))}</span><b>Relive it →</b></span>`}});
+const key=cards.map(c=>c.t.id+c.html.length+c.html.slice(-200)).join();if(key===memKey)return;memKey=key;mem.hidden=!l.length;$('#wall').style.display=l.length?'none':'';track.innerHTML='';dots.innerHTML='';
+cards.forEach((c,i)=>{const b=document.createElement('button');b.type='button';b.className='mcard';b.innerHTML=c.html;b.onclick=()=>show(items.find(x=>x.id===c.t.id)||c.t);track.append(b);
+if(cards.length>1){const d=document.createElement('button');d.type='button';d.className=i?'':'on';d.setAttribute('aria-label','Memory '+(i+1));d.onclick=()=>track.scrollTo({left:i*track.clientWidth,behavior:'smooth'});dots.append(d)}})}
+track.onscroll=()=>{const n=Math.round(track.scrollLeft/track.clientWidth);[...dots.children].forEach((d,i)=>d.classList.toggle('on',i===n))};
+new MutationObserver(memories).observe($('#list'),{childList:true});
+document.addEventListener('visibilitychange',memories);memories();
+
+})();
 </script>
 </body>
 </html>
