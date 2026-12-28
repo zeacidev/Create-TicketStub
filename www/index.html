@@ -967,15 +967,38 @@ async function sync(){const list=[],now=Date.now();
 if(auth.currentUser&&loaded)for(const t of items){if(!t.date)continue;const where=[t.venue,t.city].filter(Boolean).join(', ');
 for(const [days,hour,title,key] of [[1,18,`Tomorrow: ${t.artist}`,'eve'],[0,10,`Today: ${t.artist}`,'day']]){const when=at(t.date,days,hour);
 if(when>now)list.push({id:idOf(t.id+key),title,body:where||'Enjoy the show!',schedule:{at:when,allowWhileIdle:true}})}}
+// On This Day: the next anniversary of each past show, at noon
+if(auth.currentUser&&loaded){const today=new Date().toLocaleDateString('sv');for(const t of items){if(!t.date||(t.end||t.date)>=today)continue;
+const [y,m,d]=t.date.split('-').map(Number);let year=new Date().getFullYear(),when=new Date(year,m-1,d,12);if(when<=now||year<=y)when=new Date(++year,m-1,d,12);
+const n=year-y;list.push({id:idOf(t.id+'otd'),title:`On this day: ${t.artist}`,body:`${n} year${n>1?'s':''} ago${t.venue?' at '+t.venue:''}`,schedule:{at:when,allowWhileIdle:true}})}}
 list.sort((a,b)=>a.schedule.at-b.schedule.at);
-const old=(await N.getPending()).notifications;if(old.length)await N.cancel({notifications:old.map(n=>({id:n.id}))});
+const old=(await N.getPending()).notifications.filter(n=>n.id>10);if(old.length)await N.cancel({notifications:old.map(n=>({id:n.id}))});
 if(!list.length)return;
 let p=await N.checkPermissions();if(p.display.startsWith('prompt'))p=await N.requestPermissions();
 if(p.display==='granted')await N.schedule({notifications:list.slice(0,60)})}
 const later=()=>{clearTimeout(timer);timer=setTimeout(()=>{chain=chain.then(sync).catch(e=>console.warn('Reminders',e))},1000)};
 new MutationObserver(later).observe($('#list'),{childList:true});
 auth.onAuthStateChanged(later);
+// Developer mode: fire sample notifications after 5 seconds
+const dev=document.createElement('details');dev.id='devmode';dev.hidden=true;
+dev.innerHTML='<summary>Developer mode</summary><div><label>Test notification<select></select></label><label>Send in (seconds)<input type="number" min="1" max="3600" value="10" inputmode="numeric"></label><button type="button">Schedule test</button></div><p role="status"></p>';$('#pedit').parentNode.after(dev);
+const note=dev.querySelector('p');
+const kinds=[['On This Day','On this day: Muse','2 years ago at Royal Arena'],['Tomorrow','Tomorrow: A$AP Rocky','O2 Arena, London'],['Today','Today: A$AP Rocky','O2 Arena, London'],['Friend request','New friend request','Sam wants to be friends'],['Request accepted','Friend request accepted','Sam accepted your request']];
+const [type,secs,send]=dev.querySelectorAll('select,input,button');
+kinds.forEach(([label],i)=>type.add(new Option(label,i)));
+send.onclick=async()=>{const i=+type.value,[,title,body]=kinds[i],wait=Math.min(3600,Math.max(1,Math.round(+secs.value)||10));
+try{let p=await N.checkPermissions();if(p.display!=='granted')p=await N.requestPermissions();
+if(p.display!=='granted'){note.textContent='Notifications are turned off for this app.';return}
+await N.schedule({notifications:[{id:i+1,title,body,schedule:{at:new Date(Date.now()+wait*1000),allowWhileIdle:true}}]});note.textContent=`Sending in ${wait} seconds. You can close the app now.`}catch(e){note.textContent='Failed: '+(e.message||e)}};
+auth.onAuthStateChanged(u=>{dev.hidden=String(u?.email||'').toLowerCase()!=='zeacidev@gmail.com';dev.open=false;note.textContent=''});
 })();
 </script>
+<style>
+#devmode{margin-top:10px;font-size:13px;text-transform:none}
+#devmode[hidden]{display:none}
+#devmode div{display:grid;gap:8px;margin-top:8px}
+#devmode label{display:grid;gap:3px;text-align:left}
+#devmode select,#devmode input{font-size:16px;padding:8px;background:#fff;color:#111;border:1px solid #6f675a;border-radius:4px}
+</style>
 </body>
 </html>
