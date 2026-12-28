@@ -156,6 +156,7 @@ h3.year{font-size:34px}
 <label class="third">Row<input name="row" ></label>
 <label class="third">Seat<input name="seat" ></label>
 <label class="wide">Price<input name="price" inputmode="decimal"></label>
+<label class="wide">Ticket style<select name="style"><option value="">Automatic</option><option value="paper">Paper ticket</option><option value="wristband">Wristband</option><option value="lanyard">Lanyard pass</option></select></label>
 <label class="wide photo">Your photo from the night (optional)<input type="file" id="photo" accept="image/*"></label>
 <button type="button" class="quiet" id="cancel">Cancel</button><button class="save">Save to collection</button>
 </form>
@@ -177,6 +178,7 @@ h3.year{font-size:34px}
 <script src="firebase-database-compat.js"></script>
 <script>
 const $=s=>document.querySelector(s),f=$('#f'),msg=$('#msg'),KEY='stubbox';
+const styleClass=t=>'s-'+(['paper','wristband','lanyard'].includes(t.style)?t.style:t.festival?'wristband':t.vip?'lanyard':'paper');
 let items=[],col=null,sample=null,editing=null,pic='';
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const say=t=>msg.textContent=t;
@@ -237,7 +239,7 @@ addEventListener('resize',fitNames);document.fonts.ready.then(fitNames);
 function render(){queueMicrotask(fitNames);$('#wall').hidden=true;
 const q=$('#q').value.toLowerCase();
 const show=items.filter(t=>[t.artist,t.acts,t.venue,t.city,t.date,t.tour].join(' ').toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date));
-$('#list').innerHTML=show.map((t,i)=>{const d=new Date(t.date+'T12:00'),y=t.date.slice(0,4);return `${i&&show[i-1].date.slice(0,4)===y?'':`<h3 class="year">${esc(y)}</h3>`}<div class="node"><article class="ticket${t.festival?' fest':''}${t.vip?(t.festival?' crew':' vip'):''}"><div class="band"><span>${t.vip?(t.festival?'Crew':'★ VIP ★'):'Admit one'}</span><span>${(t.end||t.date)>new Date().toLocaleDateString('sv')?'Upcoming ':''}${d.getFullYear()||''}</span></div>
+$('#list').innerHTML=show.map((t,i)=>{const d=new Date(t.date+'T12:00'),y=t.date.slice(0,4);return `${i&&show[i-1].date.slice(0,4)===y?'':`<h3 class="year">${esc(y)}</h3>`}<div class="node"><article class="ticket${t.festival?' fest':''}${t.vip?(t.festival?' crew':' vip'):''} ${styleClass(t)}"><div class="band"><span>${t.vip?(t.festival?'Crew':'★ VIP ★'):'Admit one'}</span><span>${(t.end||t.date)>new Date().toLocaleDateString('sv')?'Upcoming ':''}${d.getFullYear()||''}</span></div>
 <div class="body">${(p=>/^data:image\//.test(p)?`<img src="${esc(p)}" alt="">`:'')(t.pic||ownPic(t))}<div>${esc(t.tour)}</div><h2>${esc(t.artist)}</h2><strong>${esc(t.venue)}</strong><div>${esc(t.city)}</div><div>${esc(d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}))}${t.end>t.date?' to '+esc(new Date(t.end+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})):''}</div>
 <div class="seat">${(t.festival?(t.vip?[['Entry','Crew, free']]:[['Entry','Festival pass'],['Price',t.price]]):t.standing?[['Entry','Standing'],['Price',t.price]]:[['Sec',t.sec],['Row',t.row],['Seat',t.unknown?'Unknown':t.seat],['Price',t.price]]).filter(x=>x[1]).map(x=>`<span><small>${x[0]}</small>${esc(x[1])}</span>`).join('')}</div></div>
 <div class="stub"${t.festival?' tabindex="0" aria-label="Show artists"':''}><span>${esc(t.festival?'Festival':t.standing?'Standing':t.sec||'Seated')}</span>${bars(t.id)}<span>${esc(t.date)}</span></div></article>${t.festival?`<div class="pop"><strong>Artists I saw</strong>${tags(t).map(a=>`<div>${esc(a)}</div>`).join('')||'<div>None added yet</div>'}</div>`:''}
@@ -325,7 +327,7 @@ window.onerror=msgText=>{say('App error: '+msgText)};
 save=async(name,text)=>{const C=window.Capacitor;
 if(C?.isNativePlatform()){const {uri}=await C.Plugins.Filesystem.writeFile({path:name,data:text,directory:'CACHE',encoding:'utf8'});await C.Plugins.Share.share({files:[uri]});return}
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;a.click()};
-const KEYS=['artist','tour','venue','city','date','end','sec','row','seat','price','standing','unknown','vip','festival','acts','pic','name','from','rating','review'];
+const KEYS=['artist','tour','venue','city','date','end','sec','row','seat','price','standing','unknown','vip','festival','acts','pic','name','from','rating','review','style'];
 $('#imp').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file||!col)return;let ok=0,bad=0;say('Importing…');$('#q').value='';let why='';const n={t:0,e:0};
 let d;try{d=JSON.parse(await file.text());if(!Array.isArray(d.stubs))throw 0}catch(x){say('That is not a Stub Box export.');return}
 for(const [list,p] of [[d.stubs,'t'],[!$('#eraBtn').hidden&&Array.isArray(d.eras)?d.eras:[],'e']])for(const t of list){try{
@@ -739,8 +741,9 @@ return `right:${54+h%44}px;bottom:${5+(h>>>8)%18}px;rotate:${(h>>>16)%33-16}deg`
 function ticket(t){const pic=ownPic(t),acts=tags(t);
 const entry=t.festival?(t.vip?'Crew':'Festival pass'):t.standing?'Standing':'';
  const mark=items.some(x=>sameShow(x,t))?`<span class="sticker" style="${stickerSpot(t)}">${(t.end||t.date)<today()?'I was<br>there too':'I’m going<br>too'}</span>`:'';
- return `<article data-id="${esc(t.id)}" class="ticket${t.festival?' fest':''}${t.vip?(t.festival?' crew':' vip'):''}"><div class="band"><span>${t.vip?(t.festival?'Crew':'★ VIP ★'):t.festival?'Festival':'Admit one'}</span><span>${(t.end||t.date)>today()?'Upcoming ':''}${esc(t.date.slice(0,4))}</span></div><div class="body">${/^data:image\//.test(pic)?`<img src="${esc(pic)}" alt="">`:''}<div>${esc(t.tour)}</div><h2>${esc(t.artist)}</h2><strong>${esc(t.venue)}</strong><div>${esc(t.city)}</div><div>${esc(nice(t.date))}${t.end>t.date?' to '+esc(nice(t.end)):''}</div>${acts.length?`<div>Saw: ${esc(acts.join(', '))}</div>`:''}${entry?`<div class="seat"><span><small>Entry</small>${entry}</span></div>`:''}</div><div class="stub"><span>${t.festival?(t.vip?'Crew':'Fest'):t.vip?'VIP':t.standing?'Standing':'Show'}</span>${bars(t.id)}<span>${esc(t.date)}</span></div>${mark}</article>`}
+ return `<article data-id="${esc(t.id)}" class="ticket${t.festival?' fest':''}${t.vip?(t.festival?' crew':' vip'):''} ${styleClass(t)}"><div class="band"><span>${t.vip?(t.festival?'Crew':'★ VIP ★'):t.festival?'Festival':'Admit one'}</span><span>${(t.end||t.date)>today()?'Upcoming ':''}${esc(t.date.slice(0,4))}</span></div><div class="body">${/^data:image\//.test(pic)?`<img src="${esc(pic)}" alt="">`:''}<div>${esc(t.tour)}</div><h2>${esc(t.artist)}</h2><strong>${esc(t.venue)}</strong><div>${esc(t.city)}</div><div>${esc(nice(t.date))}${t.end>t.date?' to '+esc(nice(t.end)):''}</div>${acts.length?`<div>Saw: ${esc(acts.join(', '))}</div>`:''}${entry?`<div class="seat"><span><small>Entry</small>${entry}</span></div>`:''}</div><div class="stub"><span>${t.festival?(t.vip?'Crew':'Fest'):t.vip?'VIP':t.standing?'Standing':'Show'}</span>${bars(t.id)}<span>${esc(t.date)}</span></div>${mark}</article>`}
 $('#pfriend').addEventListener('click',e=>{const a=e.target.closest('article.ticket');if(!a)return;const id=$('#pfriend').dataset.friend,t=listOf(shared.get(id)).find(x=>x.id===a.dataset.id);if(t)showFriend(t,people.get(id)?.display||'Friend')});
+window.friendShows=()=>friendIds.map(id=>({name:people.get(id)?.display||'A friend',list:listOf(shared.get(id))}));
 async function openFriend(id){const p=people.get(id),n=++run;if(!p||!kit.show())return;$('#pfriend').dataset.friend=id;
 const list=listOf(shared.get(id)),s=kit.summary(list),now=today(),past=list.filter(t=>t.date<=now).reverse(),coming=list.filter(t=>t.date>now);
 const low=a=>String(a).trim().toLowerCase(),acts=l=>l.flatMap(t=>t.festival?tags(t):[t.artist]);
@@ -802,7 +805,7 @@ watch('requests/'+u.uid,v=>{const ids=Object.keys(v||{});$('#fcount').textConten
 watch('sent/'+u.uid,v=>{sentIds=Object.keys(v||{});sent()},()=>{$('#nosent').textContent='Sent requests need the new database rule.'});
 watch('friends/'+u.uid,v=>friends(Object.keys(v||{})));
  watch('blocks/'+u.uid,v=>blocked(Object.keys(v||{})),()=>{});
-watch('users/'+u.uid,v=>{const out={};for(const [id,t] of Object.entries(v||{})){const o={};for(const k of ['artist','tour','venue','city','date','end','festival','acts','vip','standing','rating','review'])if(t[k])o[k]=t[k];out[id]=o}
+watch('users/'+u.uid,v=>{const out={};for(const [id,t] of Object.entries(v||{})){const o={};for(const k of ['artist','tour','venue','city','date','end','festival','acts','vip','standing','rating','review','style'])if(t[k])o[k]=t[k];out[id]=o}
 db.ref('shared/'+u.uid).set(out).catch(()=>msg('Your shows are not being shared yet. Check the database rules.'))})});
 })();
 </script>
@@ -999,6 +1002,146 @@ auth.onAuthStateChanged(u=>{dev.hidden=String(u?.email||'').toLowerCase()!=='zea
 #devmode div{display:grid;gap:8px;margin-top:8px}
 #devmode label{display:grid;gap:3px;text-align:left}
 #devmode select,#devmode input{font-size:16px;padding:8px;background:#fff;color:#111;border:1px solid #6f675a;border-radius:4px}
+</style>
+<script>
+// Wishlist: up to 10 artists, private to you
+(()=>{
+const MAX=10,fold=s=>String(s||'').replace(/\$/g,'s').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+const el=document.createElement('details');el.id='wish';
+el.innerHTML='<summary></summary><div class="wadd"><input maxlength="60" placeholder="Artist you want to see" aria-label="Artist you want to see"><button type="button">Add</button></div><p role="status"></p><ul></ul>';
+$('#pedit').parentNode.after(el);
+const [head,row,note,ul]=el.children,[input,add]=row.children;
+let list=[],uid=null,ref=null;
+const draw=()=>{head.textContent=`Wishlist ${list.length}/${MAX}`;input.disabled=add.disabled=!uid||list.length>=MAX;
+input.placeholder=list.length>=MAX?'Wishlist is full':'Artist you want to see';ul.innerHTML='';
+const friends=window.friendShows?.()||[],today=new Date().toLocaleDateString('sv');
+for(const name of list){const li=document.createElement('li'),going=[],seen=[];
+for(const f of friends){const hits=f.list.filter(t=>fold(t.artist)===fold(name));if(hits.some(t=>(t.end||t.date)>=today))going.push(f.name);else if(hits.length)seen.push(f.name)}
+const tags=[going.length?`Going: ${going.join(', ')}`:'',seen.length?`Seen by ${seen.join(', ')}`:''].filter(Boolean).join(' · ');
+li.innerHTML=`<span><strong>${esc(name)}</strong><small>${esc(tags)}</small></span><button type="button" aria-label="Remove ${esc(name)}">×</button>`;
+li.lastChild.onclick=()=>save(list.filter(x=>x!==name));ul.append(li)}};
+const save=async next=>{const before=list,r=ref;list=next;note.textContent='';draw();
+try{await r.set(next.length?next:null)}catch(e){if(r===ref){list=before;note.textContent='Could not save. Check your connection and the database rule.';draw()}}};
+const submit=()=>{const v=input.value.trim();if(!v||!uid||list.length>=MAX)return;
+if(list.some(x=>fold(x)===fold(v))){note.textContent='Already on your wishlist.';return}input.value='';save([...list,v])};
+add.onclick=submit;input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();submit()}};
+el.ontoggle=()=>{if(el.open)draw()};
+auth.onAuthStateChanged(u=>{ref?.off();uid=u?.uid||null;list=[];note.textContent='';input.value='';el.open=false;ref=null;draw();if(!u)return;
+ref=db.ref('wishlist/'+u.uid);ref.on('value',s=>{list=Object.values(s.val()||{}).slice(0,MAX).map(String);draw()},()=>{note.textContent='The wishlist needs the new database rule.'})});
+})();
+</script>
+<style>
+#wish{margin-top:12px;text-align:left;text-transform:none}
+#wish summary{font-weight:800;cursor:pointer;padding:6px 0;text-transform:uppercase}
+#wish .wadd{display:flex;gap:6px}
+#wish input{flex:1;min-width:0;font-size:16px;padding:9px;background:#fff;color:#111;border:1px solid #6f675a;border-radius:4px}
+#wish p{margin:4px 0;font-size:12px}
+#wish ul{list-style:none;padding:0;margin:0}
+#wish li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed #9999}
+#wish li span{display:grid;min-width:0;overflow-wrap:anywhere}
+#wish li button{background:none;color:inherit;font-size:22px;padding:2px 10px}
+</style>
+<style>
+/* Ticket styles */
+.ticket.s-wristband{--wb:#0f766e;--wt:#fff;grid-template-columns:minmax(0,1fr) 68px;background:repeating-linear-gradient(45deg,#ffffff14 0 3px,transparent 3px 7px),var(--wb);color:var(--wt);border:0;border-radius:34px;outline:2px dashed #ffffffb3;outline-offset:-7px}
+.ticket.s-wristband.fest{--wb:#7e22ce}.ticket.s-wristband.vip{--wb:#121110;--wt:#f1d58a}.ticket.s-wristband.crew{--wb:#e9ff70;--wt:#111;outline-color:#1118}
+.ticket.s-wristband .band{background:none;color:inherit;padding:14px 24px 0;font-size:12px;letter-spacing:.14em}
+.ticket.s-wristband .body{padding:6px 12px 18px 24px}
+.ticket.s-wristband .body>img{mix-blend-mode:normal;opacity:.4}
+.ticket.s-wristband .stub{border:0;background:#0003;justify-content:center;gap:6px;color:inherit}
+.ticket.s-wristband .stub::before{content:"";width:38px;height:38px;border-radius:50%;background:radial-gradient(circle,#777 0 6px,#eee 7px 12px,#999 13px);box-shadow:0 2px 4px #0006}
+.ticket.s-wristband .stub .bars{display:none}
+.ticket.s-lanyard{grid-template-columns:minmax(0,1fr);width:100%;max-width:300px;margin:62px auto 0!important;overflow:visible;border:3px solid #1457d9;border-radius:16px;box-shadow:0 4px 10px #0003}
+.ticket.s-lanyard.vip{border-color:#c9a24b}.ticket.s-lanyard.crew{border-color:#111}
+.ticket.s-lanyard::before{content:"";position:absolute;bottom:100%;left:50%;width:64px;height:56px;translate:-50% 0;background:linear-gradient(#777,#bbb) bottom/22px 16px no-repeat,linear-gradient(64deg,transparent 40%,#1457d9 41% 59%,transparent 60%) left/50% 44px no-repeat,linear-gradient(-64deg,transparent 40%,#1457d9 41% 59%,transparent 60%) right/50% 44px no-repeat}
+.ticket.s-lanyard .band{justify-content:space-between;border-radius:12px 12px 0 0;padding-top:20px;position:relative}
+.ticket.s-lanyard .band::before{content:"";position:absolute;top:6px;left:50%;translate:-50% 0;width:44px;height:8px;border-radius:8px;background:#0008}
+.ticket.s-lanyard .body{text-align:center;min-height:170px}
+.ticket.s-lanyard .body>img{position:static;display:block;width:110px;height:110px;margin:0 auto 8px;border-radius:8px;opacity:1;filter:none;mix-blend-mode:normal;-webkit-mask-image:none;mask-image:none}
+.ticket.s-lanyard .body>:not(img){margin-right:0}
+.ticket.s-lanyard .seat{justify-content:center}
+.ticket.s-lanyard .stub{flex-direction:row;justify-content:space-between;border:0;border-top:2px dashed #999;padding:8px 14px}
+.ticket.s-lanyard .stub .bars{width:110px;height:28px;flex:none}
+.ticket.s-lanyard .body{min-height:120px}
+</style>
+<style>form select{font:inherit;font-size:16px;width:100%;padding:9px;background:#fff;color:#111;border:1px solid #6f675a;border-radius:4px}</style>
+<style>
+/* Lanyard: photo fills the pass, strap clips through the slot */
+.ticket.s-lanyard{margin-top:128px!important;isolation:isolate}
+.ticket.s-lanyard::before{bottom:auto;top:-128px;width:120px;height:150px;z-index:3;pointer-events:none;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20120%20150%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22m%22%20x1%3D%220%22%20x2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%236d7076%22/%3E%3Cstop%20offset%3D%22.35%22%20stop-color%3D%22%23f4f5f7%22/%3E%3Cstop%20offset%3D%22.6%22%20stop-color%3D%22%23aeb2b8%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%235d6066%22/%3E%3C/linearGradient%3E%3C/defs%3E%0A%3Cpath%20d%3D%22M14%20-4%20L52%2072%22%20fill%3D%22none%22%20stroke%3D%22%230c3a96%22%20stroke-width%3D%2222%22/%3E%3Cpath%20d%3D%22M14%20-4%20L52%2072%22%20fill%3D%22none%22%20stroke%3D%22%231d5fe0%22%20stroke-width%3D%2218%22/%3E%3Cpath%20d%3D%22M14%20-4%20L52%2072%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.65%22%20stroke-width%3D%2214%22%20stroke-dasharray%3D%223%203%22/%3E%3Cpath%20d%3D%22M14%20-4%20L52%2072%22%20fill%3D%22none%22%20stroke%3D%22%231d5fe0%22%20stroke-width%3D%2212%22/%3E%3Cpath%20d%3D%22M106%20-4%20L68%2072%22%20fill%3D%22none%22%20stroke%3D%22%230c3a96%22%20stroke-width%3D%2222%22/%3E%3Cpath%20d%3D%22M106%20-4%20L68%2072%22%20fill%3D%22none%22%20stroke%3D%22%231d5fe0%22%20stroke-width%3D%2218%22/%3E%3Cpath%20d%3D%22M106%20-4%20L68%2072%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.65%22%20stroke-width%3D%2214%22%20stroke-dasharray%3D%223%203%22/%3E%3Cpath%20d%3D%22M106%20-4%20L68%2072%22%20fill%3D%22none%22%20stroke%3D%22%231d5fe0%22%20stroke-width%3D%2212%22/%3E%0A%3Cg%20font-family%3D%22Arial%2Csans-serif%22%20font-size%3D%228%22%20font-weight%3D%22bold%22%20fill%3D%22%23fff%22%20letter-spacing%3D%221%22%20text-anchor%3D%22middle%22%3E%3Ctext%20transform%3D%22translate%2831%2030%29%20rotate%2863%29%22%20y%3D%223%22%3ESTUBBOX%3C/text%3E%3Ctext%20transform%3D%22translate%2889%2030%29%20rotate%28-63%29%22%20y%3D%223%22%3ESTUBBOX%3C/text%3E%3C/g%3E%0A%3Crect%20x%3D%2242%22%20y%3D%2266%22%20width%3D%2236%22%20height%3D%2220%22%20rx%3D%224%22%20fill%3D%22url%28%23m%29%22%20stroke%3D%22%2344474d%22/%3E%3Cpath%20d%3D%22M45%2071h30M45%2081h30%22%20stroke%3D%22%2344474d%22%20stroke-opacity%3D%22.6%22/%3E%3Ccircle%20cx%3D%2249%22%20cy%3D%2276%22%20r%3D%222.2%22%20fill%3D%22%2355585e%22/%3E%3Ccircle%20cx%3D%2271%22%20cy%3D%2276%22%20r%3D%222.2%22%20fill%3D%22%2355585e%22/%3E%0A%3Cellipse%20cx%3D%2260%22%20cy%3D%2293%22%20rx%3D%2211%22%20ry%3D%229%22%20fill%3D%22none%22%20stroke%3D%22%2354575d%22%20stroke-width%3D%226%22/%3E%3Cellipse%20cx%3D%2260%22%20cy%3D%2293%22%20rx%3D%2211%22%20ry%3D%229%22%20fill%3D%22none%22%20stroke%3D%22url%28%23m%29%22%20stroke-width%3D%223.5%22/%3E%0A%3Crect%20x%3D%2252%22%20y%3D%22100%22%20width%3D%2216%22%20height%3D%2211%22%20rx%3D%223%22%20fill%3D%22url%28%23m%29%22%20stroke%3D%22%2344474d%22/%3E%0A%3Cpath%20d%3D%22M60%20110C76%20114%2076%20132%2069%20141Q64%20148%2060%20150Q56%20148%2051%20141C44%20132%2044%20114%2060%20110ZM60%20119C54%20122%2053%20131%2060%20139C67%20131%2066%20122%2060%20119Z%22%20fill%3D%22url%28%23m%29%22%20fill-rule%3D%22evenodd%22%20stroke%3D%22%2344474d%22%20stroke-width%3D%221.5%22/%3E%3C/svg%3E") center/contain no-repeat}
+.ticket.s-lanyard .band{padding-top:36px}
+.ticket.s-lanyard .band::before{top:13px;width:62px;height:16px;border-radius:9px;background:#111;box-shadow:inset 0 2px 3px #000,0 1px 0 #fff8}
+.ticket.s-lanyard .band::after{content:"";position:absolute;top:21px;left:50%;translate:-50% 0;width:46px;height:8px;border-radius:0 0 9px 9px;background:#111;z-index:4}
+.ticket.s-lanyard .body{position:static}
+.ticket.s-lanyard:has(.body>img){color:#fff;background:#111}
+.ticket.s-lanyard.vip:has(.body>img){color:#f1d58a}
+.ticket.s-lanyard .body>img{position:absolute;inset:0;width:100%;height:100%;margin:0;border-radius:13px;object-fit:cover;object-position:center top;filter:grayscale(1) contrast(1.1);z-index:-2}
+.ticket.s-lanyard:has(.body>img)::after{content:"";position:absolute;inset:0;border-radius:13px;background:linear-gradient(#0000 20%,#000c 55%,#000e);z-index:-1}
+.ticket.s-lanyard .body:has(>img){min-height:300px;display:flex;flex-direction:column;justify-content:flex-end;text-shadow:0 1px 3px #000}
+.ticket.s-lanyard .body:has(>img)>:not(img){margin-right:0}
+</style>
+<style>
+/* Wristband v2: woven strip, barrel lock, frayed tail */
+.ticket.s-wristband{--wb:#6b21a8;--wt:#fff;--trim:#fbbf24;grid-template-columns:minmax(0,1fr) 54px;width:calc(100% - 34px);margin-top:14px;margin-bottom:12px;overflow:visible;outline:0;border:0;border-radius:6px 0 0 6px;color:var(--wt);
+background:repeating-linear-gradient(90deg,#0000 0 2px,#00000026 2px 3px),repeating-linear-gradient(0deg,#ffffff17 0 1px,#0000 1px 3px),var(--wb);box-shadow:0 5px 9px #0005,inset 14px 0 14px -10px #0009}
+.node .ticket.s-wristband{margin-top:14px}
+.ticket.s-wristband.fest{--wb:#6b21a8}.ticket.s-wristband.vip{--wb:#141210;--wt:#f1d58a;--trim:#c9a24b}.ticket.s-wristband.crew{--wb:#e4fb4e;--wt:#111;--trim:#111}
+.ticket.s-wristband:not(.fest,.vip,.crew){--wb:#0f766e}
+.ticket.s-wristband .band,.ticket.s-wristband .body{grid-column:1}
+.ticket.s-wristband .band{background:none;color:inherit;justify-content:flex-start;gap:10px;padding:12px 12px 0;font-size:11px;letter-spacing:.3em;border-top:5px solid var(--trim);box-shadow:inset 0 2px 0 var(--wb),inset 0 4px 0 var(--trim)}
+.ticket.s-wristband .band span::after{content:" ✦"}
+.ticket.s-wristband .body{min-height:0;padding:2px 12px 12px;border-bottom:5px solid var(--trim);box-shadow:inset 0 -2px 0 var(--wb),inset 0 -4px 0 var(--trim);line-height:1.2;font-size:14px}
+.ticket.s-wristband .body h2{font:800 30px/1 "Bebas Neue","Roboto Condensed","Arial Narrow",sans-serif;letter-spacing:.07em;text-transform:uppercase;margin:3px 0}
+.ticket.s-wristband .body>img{opacity:.3;width:55%}
+.ticket.s-wristband .seat{margin-top:4px;gap:4px 12px}
+.ticket.s-wristband .stub{grid-column:2;grid-row:1/3;position:relative;background:none;border:0;padding:0}
+.ticket.s-wristband .stub>*{visibility:hidden;position:absolute}
+.ticket.s-wristband .stub::before{content:"";position:absolute;left:12px;top:-9px;bottom:-9px;width:30px;height:auto;border-radius:9px;background:repeating-linear-gradient(0deg,#0000 0 13px,#0007 13px 15px,#fff9 15px 16px) 0 50%/100% 46px no-repeat,linear-gradient(90deg,#55585f,#f7f8fa 32%,#a7abb2 62%,#4b4e54);box-shadow:2px 4px 7px #0008}
+.ticket.s-wristband::after{content:"";position:absolute;left:100%;top:8px;bottom:8px;width:34px;background:repeating-linear-gradient(0deg,#ffffff17 0 1px,#0000 1px 3px),linear-gradient(var(--trim) 0 4px,#0000 4px calc(100% - 4px),var(--trim) 0),var(--wb);transform-origin:left;rotate:5deg;
+clip-path:polygon(0 0,82% 0,100% 7%,78% 14%,97% 23%,76% 31%,100% 41%,79% 50%,96% 59%,77% 68%,100% 77%,80% 86%,95% 94%,80% 100%,0 100%)}
+.ticket.s-wristband:has(>.sticker) .body{padding-bottom:12px;padding-right:56px}
+.ticket.s-wristband>.sticker{width:56px;height:56px;font-size:9px;right:50px!important;bottom:8px!important}
+</style>
+<style>
+.ticket.s-wristband{background:linear-gradient(var(--wb) 0 2px,var(--trim) 2px 4px,#0000 4px),linear-gradient(0deg,var(--wb) 0 2px,var(--trim) 2px 4px,#0000 4px),repeating-linear-gradient(90deg,#0000 0 2px,#00000026 2px 3px),repeating-linear-gradient(0deg,#ffffff17 0 1px,#0000 1px 3px),var(--wb)}
+.ticket.s-wristband .band{border:0;box-shadow:none;padding-top:13px}
+.ticket.s-wristband .body{border:0;box-shadow:none;padding-bottom:13px}
+.ticket.s-wristband::after{left:calc(100% - 3px)}
+</style>
+<style>
+/* Paper ticket v2: printed box-office stock with a tear-off stub */
+.ticket.s-paper{--sw:82px;--acc:#0b53c1;--ink2:#14161c;grid-template-columns:minmax(0,1fr) var(--sw);border-radius:10px;border:0;background:repeating-radial-gradient(circle at 0 100%,#0000 0 9px,#0b53c10d 9px 10px),repeating-radial-gradient(circle at 100% 0,#0000 0 11px,#0b53c10d 11px 12px),#fdfcf7;
+-webkit-mask:radial-gradient(circle 9px at calc(100% - var(--sw)) 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 9px at calc(100% - var(--sw)) 100%,#0000 98%,#000) bottom/100% 50% no-repeat;mask:radial-gradient(circle 9px at calc(100% - var(--sw)) 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 9px at calc(100% - var(--sw)) 100%,#0000 98%,#000) bottom/100% 50% no-repeat}
+.ticket.s-paper.vip{--acc:#c9a24b;--ink2:#f1d58a;background:repeating-radial-gradient(circle at 0 100%,#0000 0 9px,#c9a24b14 9px 10px),#121110}
+.ticket.s-paper.crew{--acc:#111;background:#e9ff70}
+.ticket.s-paper .band{background:linear-gradient(115deg,#0000 0 62%,#ffffff26 62% 68%,#0000 68% 72%,#ffffff1a 72% 76%,#0000 76%),var(--acc);padding:9px 14px;font-size:13px;letter-spacing:.22em;border-bottom:3px double #fff9}
+.ticket.s-paper.vip .band{color:#121110}
+.ticket.s-paper .body{padding:12px 14px 8px;color:var(--ink2);text-transform:uppercase}
+.ticket.s-paper .body h2{font:800 31px/.98 "Bebas Neue","Roboto Condensed","Arial Narrow",sans-serif;letter-spacing:.02em;margin:4px 0 8px}
+.ticket.s-paper .seat{display:flex;flex-wrap:wrap;gap:0;margin-top:10px;border:1.5px solid currentColor;border-radius:4px;width:max-content;max-width:100%}
+.ticket.s-paper .seat>*{padding:3px 10px 4px}
+.ticket.s-paper .seat>*+*{border-left:1.5px solid currentColor}
+.ticket.s-paper .body::after{content:"Admit one · No refunds · No exchanges · Keep this stub";display:block;margin-top:9px;font:8px/1.3 ui-monospace,"Courier New",monospace;letter-spacing:.06em;opacity:.65}
+.ticket.s-paper .stub{border-left:2px dashed #8a8a8a;background:linear-gradient(var(--acc),var(--acc)) right/7px 100% no-repeat;padding:10px 11px 10px 4px;font-family:ui-monospace,"Courier New",monospace;font-size:11px;color:var(--ink2)}
+.ticket.s-paper .stub .bars{width:46px}
+.ticket.s-paper .stub>span:last-child{white-space:nowrap;font-size:10px}
+@media(max-width:520px){.ticket.s-paper{--sw:76px}.ticket.s-paper .body h2{font-size:28px}}
+</style>
+<style>
+/* Smaller lanyard */
+.ticket.s-lanyard{max-width:232px;margin-top:88px!important;font-size:13px}
+.ticket.s-lanyard::before{width:80px;height:100px;top:-86px}
+.ticket.s-lanyard .band{padding:23px 10px 5px;font-size:12px}
+.ticket.s-lanyard .band::before{top:8px;width:46px;height:12px}
+.ticket.s-lanyard .band::after{top:14px;width:34px;height:6px}
+.ticket.s-lanyard .body{min-height:0;padding:8px 10px}
+.ticket.s-lanyard .body:has(>img){min-height:190px}
+.ticket.s-lanyard .body h2{font-size:21px}
+.ticket.s-lanyard .seat{gap:2px 10px;font-size:13px}
+.ticket.s-lanyard .stub{padding:5px 10px;font-size:10px}
+.ticket.s-lanyard .stub .bars,.ticket.s-lanyard .stub svg{width:70px!important;height:22px!important;min-height:0;flex:none}
+.ticket.s-lanyard>.sticker{width:56px;height:56px;font-size:9px}
+.ticket.s-lanyard:has(>.sticker) .body{padding-bottom:30px}
 </style>
 </body>
 </html>
