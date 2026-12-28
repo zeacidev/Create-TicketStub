@@ -956,5 +956,26 @@ document.addEventListener('visibilitychange',draw);draw();
 #countdown span{display:grid;min-width:0;overflow-wrap:anywhere;text-transform:uppercase}
 #countdown strong{font-size:20px}
 </style>
+<script>
+// Show reminders, scheduled on the phone itself (Android app only)
+(()=>{
+const N=window.Capacitor?.Plugins?.LocalNotifications;if(!N)return;
+let chain=Promise.resolve(),timer;
+const idOf=s=>{let h=0;for(const c of s)h=Math.imul(h,31)+c.charCodeAt(0)|0;return (h&0x7fffffff)||1};
+const at=(date,daysBefore,hour)=>{const [y,m,d]=date.split('-').map(Number);return new Date(y,m-1,d-daysBefore,hour)};
+async function sync(){const list=[],now=Date.now();
+if(auth.currentUser&&loaded)for(const t of items){if(!t.date)continue;const where=[t.venue,t.city].filter(Boolean).join(', ');
+for(const [days,hour,title,key] of [[1,18,`Tomorrow: ${t.artist}`,'eve'],[0,10,`Today: ${t.artist}`,'day']]){const when=at(t.date,days,hour);
+if(when>now)list.push({id:idOf(t.id+key),title,body:where||'Enjoy the show!',schedule:{at:when,allowWhileIdle:true}})}}
+list.sort((a,b)=>a.schedule.at-b.schedule.at);
+const old=(await N.getPending()).notifications;if(old.length)await N.cancel({notifications:old.map(n=>({id:n.id}))});
+if(!list.length)return;
+let p=await N.checkPermissions();if(p.display.startsWith('prompt'))p=await N.requestPermissions();
+if(p.display==='granted')await N.schedule({notifications:list.slice(0,60)})}
+const later=()=>{clearTimeout(timer);timer=setTimeout(()=>{chain=chain.then(sync).catch(e=>console.warn('Reminders',e))},1000)};
+new MutationObserver(later).observe($('#list'),{childList:true});
+auth.onAuthStateChanged(later);
+})();
+</script>
 </body>
 </html>
